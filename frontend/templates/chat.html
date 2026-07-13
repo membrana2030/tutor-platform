@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Чат - Tutor Platform{% endblock %}
+
+{% block content %}
+<div class="container chat-container">
+    <div class="page-header">
+        <h1>💬 Чат</h1>
+    </div>
+
+    <div class="chat-layout">
+        <div class="chat-sidebar">
+            <h3>Контакты</h3>
+            <div class="contacts-list">
+                <p class="empty-state">Загрузка...</p>
+            </div>
+        </div>
+
+        <div class="chat-main">
+            <div class="chat-header">
+                <div class="chat-user-info">
+                    <div class="contact-avatar">?</div>
+                    <h3>Выберите контакт</h3>
+                </div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <p class="empty-state">Загрузка...</p>
+            </div>
+
+            <div class="chat-input-container">
+                <input type="text" id="messageInput" placeholder="Введите сообщение..." class="chat-input">
+                <button class="btn btn-primary send-btn">Отправить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/auth.js"></script>
+<script src="/static/js/notifications.js"></script>
+<script src="/static/js/chat.js"></script>
+{% endblock %}

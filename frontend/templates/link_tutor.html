@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Привязка к репетитору - Tutor Platform</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="auth-page">
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>🔗 Привязка к репетитору</h1>
+            <p class="auth-subtitle">Введите код приглашения от репетитора</p>
+
+            <form id="linkForm">
+                <div class="form-group">
+                    <label for="invite_code">Код приглашения</label>
+                    <input type="text" id="invite_code" name="invite_code" required
+                           placeholder="ABC12DEF"
+                           pattern="[A-Z0-9]{8}"
+                           maxlength="8"
+                           style="text-transform: uppercase;">
+                    <small>Код из 8 символов (буквы и цифры)</small>
+                </div>
+
+                <div id="error-message" class="error-message"></div>
+                <div id="success-message" class="success-message"></div>
+
+                <button type="submit" class="btn btn-primary btn-block">Привязаться</button>
+            </form>
+
+            <div class="auth-footer">
+                <a href="/dashboard">← Вернуться в личный кабинет</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/auth.js"></script>
+    <script>
+        // Check if user is student
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        if (user.role !== 'student') {
+            alert('Эта страница только для учеников');
+            window.location.href = '/dashboard';
+        }
+
+        const form = document.getElementById('linkForm');
+        const errorMsg = document.getElementById('error-message');
+        const successMsg = document.getElementById('success-message');
+        const inviteInput = document.getElementById('invite_code');
+
+        // Auto uppercase
+        inviteInput.addEventListener('input', (e) => {
+            e.target.value = e.target.value.toUpperCase();
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            errorMsg.textContent = '';
+            successMsg.textContent = '';
+
+            const inviteCode = inviteInput.value.trim();
+            const token = localStorage.getItem('token');
+
+            if (!token) {
+                errorMsg.textContent = 'Необходима авторизация';
+                setTimeout(() => window.location.href = '/login', 1500);
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/link-to-tutor?invite_code=${inviteCode}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    successMsg.textContent = `Успешно привязан к репетитору: ${data.tutor.full_name}`;
+                    setTimeout(() => {
+                        window.location.href = '/dashboard';
+                    }, 2000);
+                } else {
+                    errorMsg.textContent = data.detail || 'Неверный код приглашения';
+                }
+            } catch (error) {
+                errorMsg.textContent = 'Ошибка соединения с сервером';
+                console.error(error);
+            }
+        });
+    </script>
+</body>
+</html>

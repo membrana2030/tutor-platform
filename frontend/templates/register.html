@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация - Tutor Platform</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="auth-page">
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>📚 Регистрация</h1>
+
+            <div class="role-selector">
+                <button class="role-btn active" data-role="tutor">Я репетитор</button>
+                <button class="role-btn" data-role="student">Я ученик</button>
+            </div>
+
+            <form id="registerForm">
+                <div class="form-group">
+                    <label for="username">Логин</label>
+                    <input type="text" id="username" name="username" required placeholder="ivan_teacher">
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required placeholder="teacher@example.com">
+                </div>
+
+                <div class="form-group">
+                    <label for="full_name">Полное имя</label>
+                    <input type="text" id="full_name" name="full_name" required placeholder="Иван Иванов">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Пароль</label>
+                    <input type="password" id="password" name="password" required placeholder="••••••••">
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm_password">Подтвердите пароль</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required placeholder="••••••••">
+                </div>
+
+                <input type="hidden" id="role" name="role" value="tutor">
+
+                <div id="error-message" class="error-message"></div>
+                <div id="success-message" class="success-message"></div>
+
+                <button type="submit" class="btn btn-primary btn-block">Зарегистрироваться</button>
+            </form>
+
+            <div class="auth-footer">
+                Уже есть аккаунт? <a href="/login">Войти</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/notifications.js"></script>
+    <script>
+        // Role selector
+        const roleBtns = document.querySelectorAll('.role-btn');
+        const roleInput = document.getElementById('role');
+
+        roleBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                roleBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                roleInput.value = btn.dataset.role;
+            });
+        });
+
+        // Form submission
+        const form = document.getElementById('registerForm');
+        const errorMsg = document.getElementById('error-message');
+        const successMsg = document.getElementById('success-message');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            errorMsg.textContent = '';
+            successMsg.textContent = '';
+
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm_password').value;
+
+            if (password !== confirmPassword) {
+                errorMsg.textContent = 'Пароли не совпадают';
+                return;
+            }
+
+            const formData = {
+                username: document.getElementById('username').value,
+                email: document.getElementById('email').value,
+                full_name: document.getElementById('full_name').value,
+                password: password,
+                role: roleInput.value
+            };
+
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    successMsg.textContent = 'Регистрация успешна! Перенаправление...';
+
+                    // Auto-login after registration
+                    const loginResponse = await fetch('/api/login', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            username: formData.username,
+                            password: formData.password
+                        })
+                    });
+
+                    const loginData = await loginResponse.json();
+
+                    if (loginResponse.ok) {
+                        localStorage.setItem('token', loginData.access_token);
+                        localStorage.setItem('user', JSON.stringify(loginData.user));
+
+                        // Show invite code for tutors
+                        if (loginData.user.role === 'tutor') {
+                            await showAlert(
+                                `Ваш код для приглашения учеников:<br><br><strong style="font-size: 1.5rem; color: #667eea;">${loginData.user.invite_code}</strong><br><br>Сохраните его! Вы можете найти его в профиле.`,
+                                'Регистрация успешна!'
+                            );
+                        }
+
+                        window.location.href = '/dashboard';
+                    }
+                } else {
+                    errorMsg.textContent = data.detail || 'Ошибка регистрации';
+                }
+            } catch (error) {
+                errorMsg.textContent = 'Ошибка соединения с сервером';
+                console.error(error);
+            }
+        });
+    </script>
+</body>
+</html>

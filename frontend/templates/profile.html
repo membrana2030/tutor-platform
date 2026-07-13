@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Профиль - Tutor Platform{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1>👤 Мой профиль</h1>
+    </div>
+
+    <div style="background: white; padding: 2rem; border-radius: 0.5rem; max-width: 600px;">
+        <h2>Информация о пользователе</h2>
+
+        <div style="margin-top: 1.5rem;">
+            <p><strong>ID:</strong> <span id="user-id">Загрузка...</span></p>
+            <p><strong>Логин:</strong> <span id="username">Загрузка...</span></p>
+            <p><strong>Email:</strong> <span id="email">Загрузка...</span></p>
+            <p><strong>Полное имя:</strong> <span id="full-name">Загрузка...</span></p>
+            <p><strong>Роль:</strong> <span id="role">Загрузка...</span></p>
+        </div>
+
+        <div id="invite-code-section" style="display: none; margin-top: 2rem; padding: 1.5rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 0.5rem; color: white;">
+            <h3 style="margin-bottom: 1rem; color: white;">🔑 Ваш код для приглашения учеников</h3>
+            <div style="background: rgba(255,255,255,0.2); padding: 1rem; border-radius: 0.375rem; display: flex; justify-content: space-between; align-items: center;">
+                <span id="invite-code" style="font-size: 1.5rem; font-weight: bold; letter-spacing: 0.1em;"></span>
+                <button onclick="copyInviteCode()" class="btn" style="background: white; color: #667eea; margin-left: 1rem;">📋 Копировать</button>
+            </div>
+            <p style="margin-top: 0.5rem; font-size: 0.9rem; opacity: 0.9;">Поделитесь этим кодом с учениками для добавления их в систему</p>
+        </div>
+
+        <div style="margin-top: 2rem;">
+            <button onclick="refreshUserData()" class="btn btn-primary">Обновить данные</button>
+            <button onclick="logout()" class="btn btn-danger" style="margin-left: 0.5rem;">Выйти</button>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/auth.js"></script>
+<script src="/static/js/notifications.js"></script>
+<script>
+    protectPage();
+
+    // Load user data from API on page load
+    async function loadUserData() {
+        try {
+            const response = await apiRequest('/api/me');
+
+            if (response.ok) {
+                const userData = await response.json();
+                // Update localStorage with fresh data
+                localStorage.setItem('user', JSON.stringify(userData));
+                displayUserData(userData);
+            } else {
+                // Fallback to localStorage data
+                const cachedUser = getCurrentUser();
+                if (cachedUser) {
+                    displayUserData(cachedUser);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to load user data:', error);
+            // Fallback to localStorage data
+            const cachedUser = getCurrentUser();
+            if (cachedUser) {
+                displayUserData(cachedUser);
+            }
+        }
+    }
+
+    function displayUserData(user) {
+        if (!user) return;
+
+        document.getElementById('user-id').textContent = user.id || 'N/A';
+        document.getElementById('username').textContent = user.username || 'N/A';
+        document.getElementById('email').textContent = user.email || 'N/A';
+        document.getElementById('full-name').textContent = user.full_name || 'N/A';
+        document.getElementById('role').textContent = user.role === 'tutor' ? '👨‍🏫 Репетитор' : '👨‍🎓 Ученик';
+
+        // Show invite code for tutors
+        if (user.role === 'tutor' && user.invite_code) {
+            document.getElementById('invite-code-section').style.display = 'block';
+            document.getElementById('invite-code').textContent = user.invite_code;
+        }
+    }
+
+    async function refreshUserData() {
+        showLoading('Обновление данных...');
+        try {
+            const response = await apiRequest('/api/me');
+
+            hideLoading();
+
+            if (response.ok) {
+                const userData = await response.json();
+                localStorage.setItem('user', JSON.stringify(userData));
+                displayUserData(userData);
+                showSuccess('Данные обновлены!');
+            } else {
+                showError('Ошибка обновления: ' + response.status);
+            }
+        } catch (error) {
+            hideLoading();
+            showError('Ошибка: ' + error.message);
+        }
+    }
+
+    function copyInviteCode() {
+        const code = document.getElementById('invite-code').textContent;
+        navigator.clipboard.writeText(code).then(() => {
+            showSuccess('Код скопирован: ' + code);
+        }).catch(err => {
+            // Fallback for older browsers
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showSuccess('Код скопирован: ' + code);
+        });
+    }
+
+    // Load data on page load
+    loadUserData();
+</script>
+{% endblock %}

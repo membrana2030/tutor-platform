@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - Tutor Platform{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="dashboard-header">
+        <h1>Добро пожаловать, <span id="user-name"></span>!</h1>
+        <p class="user-info" id="user-role"></p>
+        <div id="invite-code-section" style="display: none; margin-top: 1rem;">
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 1.5rem; border-radius: 0.5rem; color: white;">
+                <strong style="font-size: 1.1rem;">🔑 Ваш код для приглашения учеников</strong>
+                <div style="background: rgba(255,255,255,0.2); padding: 0.75rem; border-radius: 0.375rem; margin-top: 0.75rem; display: flex; justify-content: space-between; align-items: center;">
+                    <span id="invite-code" style="font-size: 1.5rem; font-weight: bold; letter-spacing: 0.1em;"></span>
+                    <button onclick="copyInviteCode()" class="btn btn-sm" style="background: white; color: #667eea; border: none;">📋 Копировать</button>
+                </div>
+                <small style="opacity: 0.9; display: block; margin-top: 0.5rem;">Поделитесь этим кодом с учениками для добавления их в систему</small>
+            </div>
+        </div>
+        <div id="link-tutor-section" style="display: none; margin-top: 1rem;">
+            <a href="/link-tutor" class="btn btn-primary">🔗 Привязаться к репетитору</a>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="dashboard-card">
+            <h3>📅 Расписание</h3>
+            <p>Ближайший урок: Сегодня в 15:00</p>
+            <a href="/schedule" class="btn btn-sm">Посмотреть расписание</a>
+        </div>
+
+        <div class="dashboard-card">
+            <h3>📝 Домашние задания</h3>
+            <p>Новых работ на проверку: 3</p>
+            <a href="/homework" class="btn btn-sm">Проверить</a>
+        </div>
+
+        <div class="dashboard-card">
+            <h3>🎯 Цели учеников</h3>
+            <p>Активных целей: 5</p>
+            <a href="/goals" class="btn btn-sm">Посмотреть</a>
+        </div>
+
+        <div class="dashboard-card">
+            <h3>💬 Новые сообщения</h3>
+            <p>Непрочитанных: 2</p>
+            <a href="/chat" class="btn btn-sm">Открыть чат</a>
+        </div>
+    </div>
+
+    <div class="recent-activity">
+        <h2>Недавняя активность</h2>
+        <ul class="activity-list">
+            <li>
+                <span class="activity-icon">📝</span>
+                <div class="activity-content">
+                    <strong>Иван Петров</strong> сдал домашнее задание "Квадратные уравнения"
+                    <span class="activity-time">2 часа назад</span>
+                </div>
+            </li>
+            <li>
+                <span class="activity-icon">🎯</span>
+                <div class="activity-content">
+                    <strong>Мария Сидорова</strong> выполнила цель "Пройти тему производные"
+                    <span class="activity-time">5 часов назад</span>
+                </div>
+            </li>
+            <li>
+                <span class="activity-icon">💬</span>
+                <div class="activity-content">
+                    <strong>Алексей Смирнов</strong> написал сообщение
+                    <span class="activity-time">Вчера</span>
+                </div>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<script src="/static/js/auth.js"></script>
+<script src="/static/js/notifications.js"></script>
+<script>
+    protectPage();
+
+    // Load and display user info
+    async function loadDashboard() {
+        try {
+            // Try to get fresh data from API
+            const response = await apiRequest('/api/me');
+            let user;
+
+            if (response.ok) {
+                user = await response.json();
+                localStorage.setItem('user', JSON.stringify(user));
+            } else {
+                user = getCurrentUser();
+            }
+
+            if (!user) {
+                window.location.href = '/login';
+                return;
+            }
+
+            // Display user info
+            document.getElementById('user-name').textContent = user.full_name || 'Пользователь';
+            document.getElementById('user-role').textContent = user.role === 'tutor' ? '👨‍🏫 Репетитор' : '👨‍🎓 Ученик';
+
+            // Show invite code for tutors
+            if (user.role === 'tutor' && user.invite_code) {
+                document.getElementById('invite-code-section').style.display = 'block';
+                document.getElementById('invite-code').textContent = user.invite_code;
+            }
+
+            // Show link button for students
+            if (user.role === 'student') {
+                document.getElementById('link-tutor-section').style.display = 'block';
+            }
+
+            // Load dashboard stats
+            await loadDashboardStats(user);
+        } catch (error) {
+            console.error('Failed to load dashboard:', error);
+            const user = getCurrentUser();
+            if (user) {
+                document.getElementById('user-name').textContent = user.full_name || 'Пользователь';
+                document.getElementById('user-role').textContent = user.role === 'tutor' ? '👨‍🏫 Репетитор' : '👨‍🎓 Ученик';
+            }
+        }
+    }
+
+    async function loadDashboardStats(user) {
+        // TODO: Load real stats from API
+        // For now, just show static data
+    }
+
+    // Copy invite code
+    function copyInviteCode() {
+        const code = document.getElementById('invite-code').textContent;
+        navigator.clipboard.writeText(code).then(() => {
+            showSuccess('Код скопирован: ' + code);
+        }).catch(() => {
+            showInfo('Ваш код: ' + code);
+        });
+    }
+
+    loadDashboard();
+</script>
+{% endblock %}
