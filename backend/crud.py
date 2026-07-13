@@ -127,9 +127,11 @@ def delete_recurring_lessons(db: Session, recurring_group_id: str):
     ).delete()
     db.commit()
 
-def cancel_lesson(db: Session, lesson_id: int):
-    """Cancel a single lesson"""
-    lesson = db.query(models.Lesson).filter(models.Lesson.id == lesson_id).first()
+def cancel_lesson(db: Session, lesson_id: int, tutor_id: int):
+    """Cancel a single lesson (only by its tutor)"""
+    lesson = db.query(models.Lesson).filter(
+        and_(models.Lesson.id == lesson_id, models.Lesson.tutor_id == tutor_id)
+    ).first()
     if lesson:
         lesson.status = "cancelled"
         db.commit()
@@ -431,10 +433,58 @@ def complete_lesson(db: Session, lesson_id: int, tutor_id: int):
     if not lesson or lesson.status == "completed":
         return None
     lesson.status = "completed"
+    lesson.charged = True
     db.commit()
     adjust_balance(db, tutor_id, lesson.student_id, -1)
     db.refresh(lesson)
     return lesson
+
+def miss_lesson(db: Session, lesson_id: int, tutor_id: int, charge: bool):
+    """Mark lesson as missed by the student; optionally charge it anyway"""
+    lesson = db.query(models.Lesson).filter(
+        and_(models.Lesson.id == lesson_id, models.Lesson.tutor_id == tutor_id)
+    ).first()
+    if not lesson or lesson.status != "scheduled":
+        return None
+    lesson.status = "missed"
+    lesson.charged = charge
+    db.commit()
+    if charge:
+        adjust_balance(db, tutor_id, lesson.student_id, -1)
+    db.refresh(lesson)
+    return lesson
+
+def hard_delete_lesson(db: Session, lesson_id: int, tutor_id: int):
+    """Remove a lesson record entirely"""
+    result = db.query(models.Lesson).filter(
+        and_(models.Lesson.id == lesson_id, models.Lesson.tutor_id == tutor_id)
+    ).delete()
+    db.commit()
+    return result > 0
+
+# Lesson rate (money) CRUD
+def get_rate(db: Session, tutor_id: int, student_id: int):
+    row = db.query(models.tutor_student.c.lesson_rate).filter(
+        and_(
+            models.tutor_student.c.tutor_id == tutor_id,
+            models.tutor_student.c.student_id == student_id
+        )
+    ).first()
+    return (row[0] or 0) if row else None
+
+def set_rate(db: Session, tutor_id: int, student_id: int, rate: int):
+    if not are_linked(db, tutor_id, student_id):
+        return None
+    db.execute(
+        models.tutor_student.update().where(
+            and_(
+                models.tutor_student.c.tutor_id == tutor_id,
+                models.tutor_student.c.student_id == student_id
+            )
+        ).values(lesson_rate=rate)
+    )
+    db.commit()
+    return rate
 
 # Shared board CRUD
 def _generate_board_link():

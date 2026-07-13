@@ -42,9 +42,13 @@ function renderLessons(lessons) {
         const endTime = new Date(date.getTime() + lesson.duration_minutes * 60000);
         const endTimeStr = endTime.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
-        const statusClass = lesson.status === 'completed' ? 'completed' : 'upcoming';
-        const statusText = lesson.status === 'completed' ? 'Завершен' :
-                          lesson.status === 'cancelled' ? 'Отменен' : 'Предстоит';
+        const statusClass = lesson.status === 'scheduled' ? 'upcoming' : lesson.status;
+        const statusText = {
+            completed: 'Проведён',
+            cancelled: 'Отменён',
+            missed: lesson.charged ? 'Пропущен (списан)' : 'Пропущен',
+            scheduled: 'Предстоит'
+        }[lesson.status] || lesson.status;
 
         return `
             <div class="lesson-card ${statusClass}">
@@ -63,14 +67,17 @@ function renderLessons(lessons) {
                     <span class="lesson-status status-${lesson.status}">${statusText}</span>
                 </div>
                 <div class="lesson-actions">
-                    ${lesson.status === 'scheduled' ? `
-                        ${currentUser.role === 'tutor' ? `
+                    ${currentUser.role === 'tutor' ? `
+                        ${lesson.status === 'scheduled' ? `
                             <button class="btn btn-sm btn-primary" onclick="completeLesson(${lesson.id})">✓ Проведён</button>
+                            <button class="btn btn-sm btn-secondary" onclick="missLesson(${lesson.id})">Пропущен</button>
                             <button class="btn btn-sm btn-danger" onclick="cancelLesson(${lesson.id})">Отменить</button>
                             ${lesson.is_recurring ? `
                                 <button class="btn btn-sm btn-danger" onclick="cancelRecurringLessons('${lesson.recurring_group_id}')">Отменить всю серию</button>
                             ` : ''}
-                        ` : ''}
+                        ` : `
+                            <button class="btn btn-sm btn-danger" onclick="deleteLesson(${lesson.id})" title="Удалить запись насовсем">🗑 Удалить</button>
+                        `}
                     ` : ''}
                 </div>
             </div>
@@ -282,6 +289,56 @@ async function completeLesson(id) {
     }
 }
 window.completeLesson = completeLesson;
+
+// Mark lesson as missed by the student (optionally charge it)
+async function missLesson(id) {
+    const confirmed = await showConfirm('Отметить урок как пропущенный учеником?', 'Пропуск урока');
+    if (!confirmed) return;
+    const charge = await showConfirm(
+        'Списать этот урок с баланса ученика? (обычно — да, если пропуск без предупреждения)',
+        'Списание урока'
+    );
+
+    try {
+        const response = await apiRequest(`/api/lessons/${id}/miss?charge=${charge}`, { method: 'PATCH' });
+        if (response.ok) {
+            const data = await response.json();
+            await loadLessons();
+            showSuccess(charge
+                ? `Пропуск отмечен, урок списан. Остаток: ${data.balance}`
+                : 'Пропуск отмечен, урок не списан');
+        } else {
+            const error = await response.json();
+            showError(error.detail || 'Ошибка');
+        }
+    } catch (error) {
+        showError('Ошибка соединения');
+    }
+}
+window.missLesson = missLesson;
+
+// Permanently delete a lesson record
+async function deleteLesson(id) {
+    const confirmed = await showConfirm(
+        'Удалить запись об уроке насовсем? Это действие нельзя отменить.',
+        'Удаление урока'
+    );
+    if (!confirmed) return;
+
+    try {
+        const response = await apiRequest(`/api/lessons/${id}?hard=true`, { method: 'DELETE' });
+        if (response.ok) {
+            await loadLessons();
+            showSuccess('Урок удалён');
+        } else {
+            const error = await response.json();
+            showError(error.detail || 'Ошибка удаления');
+        }
+    } catch (error) {
+        showError('Ошибка соединения');
+    }
+}
+window.deleteLesson = deleteLesson;
 
 // Download schedule as .ics
 async function exportIcal() {

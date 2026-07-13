@@ -121,6 +121,9 @@ class NoteUpdate(BaseModel):
 class BalanceAdjust(BaseModel):
     delta: int
 
+class RateUpdate(BaseModel):
+    rate: int  # price per lesson
+
 # Message schemas
 class MessageBase(BaseModel):
     content: str

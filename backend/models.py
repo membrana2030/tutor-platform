@@ -13,7 +13,9 @@ tutor_student = Table(
     # Prepaid lessons balance for this tutor-student pair
     Column('lessons_paid', Integer, default=0),
     # Persistent shared Excalidraw board link for this pair
-    Column('board_link', String, nullable=True)
+    Column('board_link', String, nullable=True),
+    # Price per lesson (what this student pays this tutor)
+    Column('lesson_rate', Integer, default=0)
 )
 
 # Association table for homework-student assignment
@@ -69,7 +71,9 @@ class Lesson(Base):
     description = Column(Text)
     scheduled_at = Column(DateTime)
     duration_minutes = Column(Integer, default=60)
-    status = Column(String, default="scheduled")  # scheduled, completed, cancelled
+    status = Column(String, default="scheduled")  # scheduled, completed, cancelled, missed
+    # True when the lesson consumed one prepaid lesson (counts toward earnings)
+    charged = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Recurring lesson support

@@ -48,6 +48,9 @@ def main():
             crud.link_student_to_tutor(db, tutor_id=tutor.id, student_id=student.id)
             crud.adjust_balance(db, tutor.id, student.id, 8)
             print("  linked student to tutor, balance set to 8 lessons")
+        if not crud.get_rate(db, tutor.id, student.id):
+            crud.set_rate(db, tutor.id, student.id, 1500)
+            print("  lesson rate set to 1500")
 
         has_lessons = crud.get_tutor_lessons(db, tutor_id=tutor.id)
         if not has_lessons:

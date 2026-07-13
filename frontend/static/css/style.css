@@ -393,8 +393,18 @@ body {
     color: var(--text-secondary);
 }
 
-.lesson-card.completed {
+.status-missed {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.lesson-card.completed,
+.lesson-card.cancelled {
     opacity: 0.75;
+}
+
+.lesson-card.missed {
+    border-left: 4px solid var(--warning-color);
 }
 
 .lesson-actions {
@@ -1549,6 +1559,31 @@ input[type="checkbox"] {
 .note-status {
     color: var(--success-color);
     font-size: 0.875rem;
+}
+
+.rate-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+}
+
+.rate-row label {
+    font-weight: 500;
+}
+
+.rate-row input {
+    width: 110px;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.5rem;
+}
+
+.rate-earned {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    margin-left: auto;
 }
 
 /* Chat: board buttons and message links */

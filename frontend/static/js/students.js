@@ -49,6 +49,13 @@ function renderStudents(students) {
                 (${s.homework_graded} проверено) &nbsp;·&nbsp;
                 🎯 Цели: ${s.goals_completed}/${s.goals_total}
             </p>
+            <div class="rate-row">
+                <label for="rate-${s.id}">💰 Ставка:</label>
+                <input type="number" id="rate-${s.id}" min="0" step="50" value="${s.rate}">
+                <span>₽/урок</span>
+                <button class="btn btn-sm btn-secondary" onclick="saveRate(${s.id})">Сохранить</button>
+                <span class="rate-earned">Заработано с этого ученика: <strong>${s.earned.toLocaleString('ru-RU')} ₽</strong></span>
+            </div>
             <div class="note-block">
                 <label>🔒 Приватная заметка <small>(видна только вам)</small></label>
                 <textarea id="note-${s.id}" rows="3"
@@ -92,6 +99,24 @@ async function adjustBalancePrompt(studentId) {
     await adjustBalance(studentId, delta);
 }
 window.adjustBalancePrompt = adjustBalancePrompt;
+
+async function saveRate(studentId) {
+    const rate = parseInt(document.getElementById(`rate-${studentId}`).value);
+    if (isNaN(rate) || rate < 0) {
+        showError('Укажите корректную ставку');
+        return;
+    }
+    const r = await apiRequest(`/api/students/${studentId}/rate`, {
+        method: 'POST',
+        body: JSON.stringify({ rate })
+    });
+    if (r.ok) {
+        showSuccess(`Ставка сохранена: ${rate} ₽/урок`);
+    } else {
+        showError('Не удалось сохранить ставку');
+    }
+}
+window.saveRate = saveRate;
 
 async function saveNote(studentId) {
     const content = document.getElementById(`note-${studentId}`).value;

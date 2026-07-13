@@ -421,19 +421,24 @@ def get_messages(
 @router.delete("/lessons/{lesson_id}")
 def cancel_lesson(
     lesson_id: int,
+    hard: bool = False,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    Cancel a specific lesson
+    Cancel a lesson (keeps the record); ?hard=true removes it entirely
     """
-    lesson = crud.cancel_lesson(db, lesson_id=lesson_id)
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors can manage lessons")
+
+    if hard:
+        if not crud.hard_delete_lesson(db, lesson_id=lesson_id, tutor_id=current_user.id):
+            raise HTTPException(status_code=404, detail="Lesson not found")
+        return {"message": "Lesson deleted"}
+
+    lesson = crud.cancel_lesson(db, lesson_id=lesson_id, tutor_id=current_user.id)
     if not lesson:
         raise HTTPException(status_code=404, detail="Lesson not found")
-
-    # Check permission
-    if lesson.tutor_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not authorized")
 
     return {"message": "Lesson cancelled", "lesson": lesson}
 
@@ -470,6 +475,28 @@ def complete_lesson(
 
     balance = crud.get_balance(db, current_user.id, lesson.student_id)
     return {"message": "Lesson completed", "lesson_id": lesson.id, "balance": balance}
+
+@router.patch("/lessons/{lesson_id}/miss")
+def miss_lesson(
+    lesson_id: int,
+    charge: bool = False,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Mark a scheduled lesson as missed by the student.
+    ?charge=true also uses up one prepaid lesson (counts toward earnings).
+    """
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors can mark lessons missed")
+
+    lesson = crud.miss_lesson(db, lesson_id=lesson_id, tutor_id=current_user.id, charge=charge)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found or not scheduled")
+
+    balance = crud.get_balance(db, current_user.id, lesson.student_id)
+    return {"message": "Lesson marked as missed", "lesson_id": lesson.id,
+            "charged": lesson.charged, "balance": balance}
 
 # ============================================
 # HOMEWORK SUBMISSIONS
@@ -673,6 +700,25 @@ def adjust_student_balance(
     if balance is None:
         raise HTTPException(status_code=404, detail="Student not linked to you")
     return {"student_id": student_id, "balance": balance}
+
+@router.post("/students/{student_id}/rate")
+def set_student_rate(
+    student_id: int,
+    rate_update: schemas.RateUpdate,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Tutor sets how much this student pays per lesson
+    """
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors can set rates")
+    if rate_update.rate < 0:
+        raise HTTPException(status_code=400, detail="Rate cannot be negative")
+    rate = crud.set_rate(db, current_user.id, student_id, rate_update.rate)
+    if rate is None:
+        raise HTTPException(status_code=404, detail="Student not linked to you")
+    return {"student_id": student_id, "rate": rate}
 
 @router.get("/my-balance")
 def get_my_balance(
@@ -883,15 +929,41 @@ def get_stats(
     if current_user.role == "tutor":
         lessons = crud.get_tutor_lessons(db, tutor_id=current_user.id, limit=1000)
         students = crud.get_tutor_students(db, tutor_id=current_user.id)
+
+        # Earnings: charged lessons (completed or missed-but-charged) x student rate
+        rates = {s.id: crud.get_rate(db, current_user.id, s.id) or 0 for s in students}
+        charged = [l for l in lessons if l.charged]
+
+        def earned(lesson_list):
+            return sum(rates.get(l.student_id, 0) for l in lesson_list)
+
+        month_ago = datetime.utcnow() - td(days=30)
+        now = datetime.utcnow()
+        earnings_by_week = []
+        for i in range(7, -1, -1):
+            week_start = (now - td(weeks=i, days=now.weekday())).replace(
+                hour=0, minute=0, second=0, microsecond=0)
+            week_end = week_start + td(weeks=1)
+            earnings_by_week.append({
+                "week": week_start.strftime("%d.%m"),
+                "earned": earned([l for l in charged if week_start <= l.scheduled_at < week_end]),
+            })
+
         return {
             "role": "tutor",
             "lessons_by_week": lessons_by_week(lessons),
             "lessons_completed": len([l for l in lessons if l.status == "completed"]),
             "lessons_scheduled": len([l for l in lessons if l.status == "scheduled"]),
+            "lessons_missed": len([l for l in lessons if l.status == "missed"]),
+            "earnings_total": earned(charged),
+            "earnings_30d": earned([l for l in charged if l.scheduled_at >= month_ago]),
+            "earnings_by_week": earnings_by_week,
             "students": [
                 {
                     "id": s.id, "full_name": s.full_name,
                     "balance": crud.get_balance(db, current_user.id, s.id) or 0,
+                    "rate": rates[s.id],
+                    "earned": earned([l for l in charged if l.student_id == s.id]),
                     **student_stats(s.id, tutor_id=current_user.id),
                 }
                 for s in students
