@@ -46,6 +46,12 @@
             <p id="stat-messages">Загрузка...</p>
             <a href="/chat" class="btn btn-sm">Открыть чат</a>
         </div>
+
+        <div class="dashboard-card" id="students-card" style="display: none;">
+            <h3>👥 Ученики</h3>
+            <p id="stat-students">Загрузка...</p>
+            <a href="/students" class="btn btn-sm">Заметки и балансы</a>
+        </div>
     </div>
 
     <div class="recent-activity" id="students-section" style="display: none;">
@@ -129,7 +135,8 @@
                     waiting > 0 ? `Работ на проверку: ${waiting}` : 'Все работы проверены';
                 const activeGoals = s.students.reduce((acc, st) => acc + (st.goals_total - st.goals_completed), 0);
                 document.getElementById('stat-goals').textContent = `Активных целей: ${activeGoals}`;
-                renderStudents(s.students);
+                document.getElementById('students-card').style.display = '';
+                document.getElementById('stat-students').textContent = `Всего учеников: ${s.students.length}`;
             } else {
                 document.getElementById('stat-homework').textContent =
                     `Сдано: ${s.homework_submitted} из ${s.homework_assigned}`;
@@ -139,90 +146,6 @@
             }
         } catch (e) {
             console.error('Failed to load stats:', e);
-        }
-    }
-
-    // Tutor: students with balance and private notes
-    function renderStudents(students) {
-        const section = document.getElementById('students-section');
-        const list = document.getElementById('students-list');
-        section.style.display = 'block';
-
-        if (!students.length) {
-            list.innerHTML = '<p class="empty-state">Пока нет учеников — поделитесь invite-кодом</p>';
-            return;
-        }
-
-        list.innerHTML = students.map(s => `
-            <div class="dashboard-card" style="margin-bottom: 1rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                    <h3 style="margin: 0;">${s.full_name}</h3>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <span title="Оплаченные уроки">💳 Баланс: <strong id="balance-${s.id}">${s.balance}</strong> ур.</span>
-                        <button class="btn btn-sm btn-secondary" onclick="adjustBalance(${s.id}, 1)">+1</button>
-                        <button class="btn btn-sm btn-secondary" onclick="adjustBalance(${s.id}, -1)">−1</button>
-                        <button class="btn btn-sm btn-secondary" onclick="adjustBalancePrompt(${s.id})">±N</button>
-                    </div>
-                </div>
-                <p style="margin: 0.5rem 0;">
-                    📝 Домашки: ${s.homework_submitted}/${s.homework_assigned} сдано
-                    &nbsp; 🎯 Цели: ${s.goals_completed}/${s.goals_total}
-                </p>
-                <details>
-                    <summary style="cursor: pointer;">🔒 Приватная заметка</summary>
-                    <textarea id="note-${s.id}" rows="3" style="width: 100%; margin-top: 0.5rem;"
-                              placeholder="Заметка о ученике (видна только вам)"></textarea>
-                    <button class="btn btn-sm btn-primary" onclick="saveNote(${s.id})" style="margin-top: 0.5rem;">Сохранить</button>
-                </details>
-            </div>
-        `).join('');
-
-        // Load notes lazily when opened
-        students.forEach(s => {
-            const details = document.querySelector(`#note-${s.id}`).closest('details');
-            details.addEventListener('toggle', async () => {
-                if (details.open && !details.dataset.loaded) {
-                    details.dataset.loaded = '1';
-                    const r = await apiRequest(`/api/students/${s.id}/note`);
-                    if (r.ok) {
-                        const d = await r.json();
-                        document.getElementById(`note-${s.id}`).value = d.content || '';
-                    }
-                }
-            });
-        });
-    }
-
-    async function adjustBalance(studentId, delta) {
-        const r = await apiRequest(`/api/students/${studentId}/balance/adjust`, {
-            method: 'POST',
-            body: JSON.stringify({ delta })
-        });
-        if (r.ok) {
-            const d = await r.json();
-            document.getElementById(`balance-${studentId}`).textContent = d.balance;
-        } else {
-            showError('Не удалось изменить баланс');
-        }
-    }
-
-    async function adjustBalancePrompt(studentId) {
-        const value = prompt('На сколько уроков изменить баланс? (например 8 или -3)');
-        const delta = parseInt(value);
-        if (!delta) return;
-        await adjustBalance(studentId, delta);
-    }
-
-    async function saveNote(studentId) {
-        const content = document.getElementById(`note-${studentId}`).value;
-        const r = await apiRequest(`/api/students/${studentId}/note`, {
-            method: 'PUT',
-            body: JSON.stringify({ content })
-        });
-        if (r.ok) {
-            showSuccess('Заметка сохранена');
-        } else {
-            showError('Не удалось сохранить заметку');
         }
     }
 

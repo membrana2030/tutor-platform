@@ -210,12 +210,32 @@ def delete_goal(db: Session, goal_id: int, tutor_id: int):
     return result > 0
 
 def delete_homework(db: Session, homework_id: int, tutor_id: int):
-    """Delete homework"""
-    result = db.query(models.Homework).filter(
+    """Delete homework with all related rows (SQLite has no FK cascade here).
+    Returns list of stored attachment filenames to remove from disk, or None
+    if the homework was not found."""
+    hw = db.query(models.Homework).filter(
         and_(models.Homework.id == homework_id, models.Homework.tutor_id == tutor_id)
-    ).delete()
+    ).first()
+    if not hw:
+        return None
+
+    submissions = list(hw.submissions)
+    submission_ids = [s.id for s in submissions]
+    attachments = db.query(models.Attachment).filter(
+        or_(
+            models.Attachment.homework_id == homework_id,
+            models.Attachment.submission_id.in_(submission_ids) if submission_ids else False
+        )
+    ).all()
+    stored_names = [a.stored_name for a in attachments]
+    for att in attachments:
+        db.delete(att)
+    for submission in submissions:
+        db.delete(submission)
+    hw.assigned_students.clear()  # clears homework_assignments rows
+    db.delete(hw)
     db.commit()
-    return result > 0
+    return stored_names
 
 # Message CRUD
 def create_message(db: Session, message: schemas.MessageCreate, sender_id: int):
@@ -415,6 +435,45 @@ def complete_lesson(db: Session, lesson_id: int, tutor_id: int):
     adjust_balance(db, tutor_id, lesson.student_id, -1)
     db.refresh(lesson)
     return lesson
+
+# Shared board CRUD
+def _generate_board_link():
+    """Excalidraw collab room: 20 hex chars room id + 22 char key"""
+    import secrets
+    import string
+    room = secrets.token_hex(10)
+    alphabet = string.ascii_letters + string.digits + "_-"
+    key = "".join(secrets.choice(alphabet) for _ in range(22))
+    return f"https://excalidraw.com/#room={room},{key}"
+
+def get_board_link(db: Session, tutor_id: int, student_id: int):
+    row = db.query(models.tutor_student.c.board_link).filter(
+        and_(
+            models.tutor_student.c.tutor_id == tutor_id,
+            models.tutor_student.c.student_id == student_id
+        )
+    ).first()
+    return row[0] if row else None
+
+def ensure_board_link(db: Session, tutor_id: int, student_id: int, force_new: bool = False):
+    """Return the pair's persistent board link, creating it if missing.
+    Returns (link, created) or (None, False) if the pair is not linked."""
+    if not are_linked(db, tutor_id, student_id):
+        return None, False
+    link = get_board_link(db, tutor_id, student_id)
+    if link and not force_new:
+        return link, False
+    link = _generate_board_link()
+    db.execute(
+        models.tutor_student.update().where(
+            and_(
+                models.tutor_student.c.tutor_id == tutor_id,
+                models.tutor_student.c.student_id == student_id
+            )
+        ).values(board_link=link)
+    )
+    db.commit()
+    return link, True
 
 # Student notes CRUD
 def get_note(db: Session, tutor_id: int, student_id: int):

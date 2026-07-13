@@ -16,6 +16,7 @@
                 <li><a href="/dashboard">Главная</a></li>
                 <li><a href="/schedule">Расписание</a></li>
                 <li><a href="/homework">Домашние задания</a></li>
+                <li id="nav-students" style="display: none;"><a href="/students">Ученики</a></li>
                 <li><a href="/goals">Цели</a></li>
                 <li><a href="/chat">Чат</a></li>
                 <li><a href="/analytics">Аналитика</a></li>
@@ -50,7 +51,20 @@
                     <button class="logout-btn" onclick="logout()">Выйти</button>
                 </div>
             `;
+
+            // Tutor-only nav items
+            if (user.role === 'tutor') {
+                const navStudents = document.getElementById('nav-students');
+                if (navStudents) navStudents.style.display = '';
+            }
         }
+
+        // Highlight current page in the menu
+        document.querySelectorAll('.nav-menu a').forEach(a => {
+            if (a.getAttribute('href') === location.pathname) {
+                a.classList.add('nav-active');
+            }
+        });
     </script>
     {% block scripts %}{% endblock %}
 </body>

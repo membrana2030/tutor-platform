@@ -362,9 +362,12 @@ def delete_homework(
     if current_user.role != "tutor":
         raise HTTPException(status_code=403, detail="Only tutors can delete homework")
 
-    success = crud.delete_homework(db, homework_id=homework_id, tutor_id=current_user.id)
-    if not success:
+    stored_names = crud.delete_homework(db, homework_id=homework_id, tutor_id=current_user.id)
+    if stored_names is None:
         raise HTTPException(status_code=404, detail="Homework not found")
+
+    for name in stored_names:
+        (UPLOAD_DIR / name).unlink(missing_ok=True)
 
     return {"message": "Homework deleted"}
 
@@ -691,6 +694,47 @@ def get_my_balance(
             for t in crud.get_student_tutors(db, student_id=current_user.id)
         ]
     }
+
+# ============================================
+# SHARED WHITEBOARD
+# ============================================
+
+def _board_pair(current_user, contact_id: int):
+    """Resolve (tutor_id, student_id) from current user and their chat contact"""
+    if current_user.role == "tutor":
+        return current_user.id, contact_id
+    return contact_id, current_user.id
+
+@router.get("/board/{contact_id}")
+def get_board(
+    contact_id: int,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get the persistent shared board link for this tutor-student pair (may be null)
+    """
+    tutor_id, student_id = _board_pair(current_user, contact_id)
+    if not crud.are_linked(db, tutor_id, student_id):
+        raise HTTPException(status_code=404, detail="Not linked with this user")
+    return {"link": crud.get_board_link(db, tutor_id, student_id)}
+
+@router.post("/board/{contact_id}")
+def create_board(
+    contact_id: int,
+    new: bool = False,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Return the pair's persistent board, creating it if missing.
+    ?new=true replaces it with a fresh board.
+    """
+    tutor_id, student_id = _board_pair(current_user, contact_id)
+    link, created = crud.ensure_board_link(db, tutor_id, student_id, force_new=new)
+    if link is None:
+        raise HTTPException(status_code=404, detail="Not linked with this user")
+    return {"link": link, "created": created}
 
 # ============================================
 # PRIVATE STUDENT NOTES

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Ученики - Tutor Platform{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1>👥 Мои ученики</h1>
+    </div>
+
+    <div id="students-list">
+        <p class="empty-state">Загрузка...</p>
+    </div>
+</div>
+
+<script src="/static/js/auth.js"></script>
+<script src="/static/js/notifications.js"></script>
+<script src="/static/js/students.js"></script>
+{% endblock %}

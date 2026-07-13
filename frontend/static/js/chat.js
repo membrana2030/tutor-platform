@@ -236,32 +236,49 @@ function setupEventListeners() {
     });
 
     const boardBtn = document.querySelector('.board-btn');
-    if (boardBtn) boardBtn.addEventListener('click', sendBoardLink);
+    if (boardBtn) boardBtn.addEventListener('click', () => openBoard(false));
+    const newBoardBtn = document.querySelector('.new-board-btn');
+    if (newBoardBtn) newBoardBtn.addEventListener('click', () => openBoard(true));
 }
 
-// Generate a shared Excalidraw room and send the link to the contact
-async function sendBoardLink() {
+// Open the pair's persistent shared board (created server-side on first use).
+// forceNew = true replaces it with a fresh board.
+async function openBoard(forceNew) {
     if (!selectedContact) {
         showError('Выберите контакт');
         return;
     }
-    const confirmed = await showConfirm(
-        'Создать общую доску и отправить ссылку в чат? Все, у кого есть ссылка, рисуют на одной доске в реальном времени.',
-        'Общая доска'
-    );
-    if (!confirmed) return;
 
-    // Excalidraw collab room: 20 hex chars room id + 22 char key
-    const hex = '0123456789abcdef';
-    const keyChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-    const rand = (chars, n) => Array.from(crypto.getRandomValues(new Uint8Array(n)))
-        .map(b => chars[b % chars.length]).join('');
-    const link = `https://excalidraw.com/#room=${rand(hex, 20)},${rand(keyChars, 22)}`;
+    if (forceNew) {
+        const confirmed = await showConfirm(
+            'Создать новую доску? Старая останется по своей ссылке, но кнопка «Доска» будет открывать новую.',
+            'Новая доска'
+        );
+        if (!confirmed) return;
+    }
 
-    const input = document.getElementById('messageInput');
-    input.value = `Доска для урока: ${link}`;
-    sendMessage();
-    window.open(link, '_blank');
+    try {
+        const response = await apiRequest(
+            `/api/board/${selectedContact.id}${forceNew ? '?new=true' : ''}`,
+            { method: 'POST' }
+        );
+        if (!response.ok) {
+            const error = await response.json();
+            showError(error.detail || 'Не удалось открыть доску');
+            return;
+        }
+        const data = await response.json();
+
+        // Announce in chat when the board is (re)created so the contact gets the link
+        if (data.created) {
+            const input = document.getElementById('messageInput');
+            input.value = `${forceNew ? 'Новая наша' : 'Наша'} общая доска: ${data.link}`;
+            sendMessage();
+        }
+        window.open(data.link, '_blank');
+    } catch (error) {
+        showError('Ошибка соединения');
+    }
 }
 
 // Send message

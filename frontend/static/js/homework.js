@@ -205,6 +205,11 @@ async function showCreateHomeworkModal() {
                     <label>Срок сдачи</label>
                     <input type="datetime-local" name="due_date" required>
                 </div>
+                <div class="form-group">
+                    <label>Файлы задания (фото, PDF — можно несколько)</label>
+                    <input type="file" id="create-hw-files" multiple
+                           accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.txt,.zip">
+                </div>
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary">Создать</button>
                     <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
@@ -248,9 +253,24 @@ async function createHomework(formData) {
         });
 
         if (response.ok) {
+            const created = await response.json();
+
+            // Upload attached files (photos, PDFs) to the new homework
+            const filesInput = document.getElementById('create-hw-files');
+            let uploaded = 0;
+            if (filesInput && filesInput.files.length) {
+                for (const file of filesInput.files) {
+                    if (await uploadFileTo(`/api/homework/${created.id}/files`, file)) {
+                        uploaded++;
+                    }
+                }
+            }
+
             closeModal();
             await loadTutorHomework();
-            showSuccess('Домашнее задание создано');
+            showSuccess(uploaded
+                ? `Задание создано, файлов прикреплено: ${uploaded}`
+                : 'Домашнее задание создано');
         } else {
             const error = await response.json();
             showError(error.detail || 'Ошибка создания задания');

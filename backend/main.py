@@ -87,6 +87,10 @@ async def profile_page(request: Request):
 async def analytics_page(request: Request):
     return templates.TemplateResponse("analytics.html", {"request": request})
 
+@app.get("/students", response_class=HTMLResponse)
+async def students_page(request: Request):
+    return templates.TemplateResponse("students.html", {"request": request})
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

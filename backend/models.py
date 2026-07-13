@@ -11,7 +11,9 @@ tutor_student = Table(
     Column('student_id', Integer, ForeignKey('users.id'), primary_key=True),
     Column('created_at', DateTime, default=datetime.utcnow),
     # Prepaid lessons balance for this tutor-student pair
-    Column('lessons_paid', Integer, default=0)
+    Column('lessons_paid', Integer, default=0),
+    # Persistent shared Excalidraw board link for this pair
+    Column('board_link', String, nullable=True)
 )
 
 # Association table for homework-student assignment
