@@ -9,7 +9,9 @@ tutor_student = Table(
     Base.metadata,
     Column('tutor_id', Integer, ForeignKey('users.id'), primary_key=True),
     Column('student_id', Integer, ForeignKey('users.id'), primary_key=True),
-    Column('created_at', DateTime, default=datetime.utcnow)
+    Column('created_at', DateTime, default=datetime.utcnow),
+    # Prepaid lessons balance for this tutor-student pair
+    Column('lessons_paid', Integer, default=0)
 )
 
 # Association table for homework-student assignment
@@ -140,6 +142,30 @@ class Goal(Base):
     # Relationships
     tutor = relationship("User", foreign_keys=[tutor_id], overlaps="goals")
     student = relationship("User", foreign_keys=[student_id], back_populates="goals", overlaps="tutor")
+
+class Attachment(Base):
+    """File attached either to a homework (by tutor) or to a submission (by student)"""
+    __tablename__ = "attachments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    uploader_id = Column(Integer, ForeignKey("users.id"))
+    homework_id = Column(Integer, ForeignKey("homework.id"), nullable=True)
+    submission_id = Column(Integer, ForeignKey("homework_submissions.id"), nullable=True)
+    stored_name = Column(String)  # uuid name on disk
+    original_name = Column(String)
+    content_type = Column(String)
+    size = Column(Integer)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class StudentNote(Base):
+    """Private tutor's note about a student (never shown to the student)"""
+    __tablename__ = "student_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tutor_id = Column(Integer, ForeignKey("users.id"))
+    student_id = Column(Integer, ForeignKey("users.id"))
+    content = Column(Text, default="")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 class Message(Base):
     __tablename__ = "messages"

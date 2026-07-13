@@ -208,7 +208,7 @@ function renderMessages() {
         return `
             <div class="message ${isSent ? 'sent' : 'received'}">
                 <div class="message-content">
-                    <p>${escapeHtml(msg.content)}</p>
+                    <p>${linkify(escapeHtml(msg.content))}</p>
                     <span class="message-time">${time}</span>
                 </div>
             </div>
@@ -217,6 +217,12 @@ function renderMessages() {
 
     // Scroll to bottom
     container.scrollTop = container.scrollHeight;
+}
+
+// Make URLs in (already escaped) text clickable
+function linkify(escapedText) {
+    return escapedText.replace(/(https?:\/\/[^\s<]+)/g,
+        '<a href="$1" target="_blank" rel="noopener">$1</a>');
 }
 
 // Setup event listeners
@@ -228,6 +234,34 @@ function setupEventListeners() {
     messageInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') sendMessage();
     });
+
+    const boardBtn = document.querySelector('.board-btn');
+    if (boardBtn) boardBtn.addEventListener('click', sendBoardLink);
+}
+
+// Generate a shared Excalidraw room and send the link to the contact
+async function sendBoardLink() {
+    if (!selectedContact) {
+        showError('Выберите контакт');
+        return;
+    }
+    const confirmed = await showConfirm(
+        'Создать общую доску и отправить ссылку в чат? Все, у кого есть ссылка, рисуют на одной доске в реальном времени.',
+        'Общая доска'
+    );
+    if (!confirmed) return;
+
+    // Excalidraw collab room: 20 hex chars room id + 22 char key
+    const hex = '0123456789abcdef';
+    const keyChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+    const rand = (chars, n) => Array.from(crypto.getRandomValues(new Uint8Array(n)))
+        .map(b => chars[b % chars.length]).join('');
+    const link = `https://excalidraw.com/#room=${rand(hex, 20)},${rand(keyChars, 22)}`;
+
+    const input = document.getElementById('messageInput');
+    input.value = `Доска для урока: ${link}`;
+    sendMessage();
+    window.open(link, '_blank');
 }
 
 // Send message

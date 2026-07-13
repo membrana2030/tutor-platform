@@ -25,54 +25,32 @@
     <div class="dashboard-grid">
         <div class="dashboard-card">
             <h3>📅 Расписание</h3>
-            <p>Ближайший урок: Сегодня в 15:00</p>
+            <p id="stat-lessons">Загрузка...</p>
             <a href="/schedule" class="btn btn-sm">Посмотреть расписание</a>
         </div>
 
         <div class="dashboard-card">
             <h3>📝 Домашние задания</h3>
-            <p>Новых работ на проверку: 3</p>
-            <a href="/homework" class="btn btn-sm">Проверить</a>
+            <p id="stat-homework">Загрузка...</p>
+            <a href="/homework" class="btn btn-sm">Открыть</a>
         </div>
 
         <div class="dashboard-card">
-            <h3>🎯 Цели учеников</h3>
-            <p>Активных целей: 5</p>
+            <h3>🎯 Цели</h3>
+            <p id="stat-goals">Загрузка...</p>
             <a href="/goals" class="btn btn-sm">Посмотреть</a>
         </div>
 
         <div class="dashboard-card">
-            <h3>💬 Новые сообщения</h3>
-            <p>Непрочитанных: 2</p>
+            <h3>💬 Сообщения</h3>
+            <p id="stat-messages">Загрузка...</p>
             <a href="/chat" class="btn btn-sm">Открыть чат</a>
         </div>
     </div>
 
-    <div class="recent-activity">
-        <h2>Недавняя активность</h2>
-        <ul class="activity-list">
-            <li>
-                <span class="activity-icon">📝</span>
-                <div class="activity-content">
-                    <strong>Иван Петров</strong> сдал домашнее задание "Квадратные уравнения"
-                    <span class="activity-time">2 часа назад</span>
-                </div>
-            </li>
-            <li>
-                <span class="activity-icon">🎯</span>
-                <div class="activity-content">
-                    <strong>Мария Сидорова</strong> выполнила цель "Пройти тему производные"
-                    <span class="activity-time">5 часов назад</span>
-                </div>
-            </li>
-            <li>
-                <span class="activity-icon">💬</span>
-                <div class="activity-content">
-                    <strong>Алексей Смирнов</strong> написал сообщение
-                    <span class="activity-time">Вчера</span>
-                </div>
-            </li>
-        </ul>
+    <div class="recent-activity" id="students-section" style="display: none;">
+        <h2 id="students-section-title">Мои ученики</h2>
+        <div id="students-list"></div>
     </div>
 </div>
 
@@ -128,8 +106,144 @@
     }
 
     async function loadDashboardStats(user) {
-        // TODO: Load real stats from API
-        // For now, just show static data
+        // Unread messages
+        try {
+            const r = await apiRequest('/api/messages/unread/count');
+            const d = await r.json();
+            document.getElementById('stat-messages').textContent =
+                d.total > 0 ? `Непрочитанных: ${d.total}` : 'Нет новых сообщений';
+        } catch (e) {
+            document.getElementById('stat-messages').textContent = '—';
+        }
+
+        // Stats
+        try {
+            const r = await apiRequest('/api/stats');
+            const s = await r.json();
+            document.getElementById('stat-lessons').textContent =
+                `Запланировано: ${s.lessons_scheduled}, проведено: ${s.lessons_completed}`;
+
+            if (s.role === 'tutor') {
+                const waiting = s.students.reduce((acc, st) => acc + (st.homework_submitted - st.homework_graded), 0);
+                document.getElementById('stat-homework').textContent =
+                    waiting > 0 ? `Работ на проверку: ${waiting}` : 'Все работы проверены';
+                const activeGoals = s.students.reduce((acc, st) => acc + (st.goals_total - st.goals_completed), 0);
+                document.getElementById('stat-goals').textContent = `Активных целей: ${activeGoals}`;
+                renderStudents(s.students);
+            } else {
+                document.getElementById('stat-homework').textContent =
+                    `Сдано: ${s.homework_submitted} из ${s.homework_assigned}`;
+                document.getElementById('stat-goals').textContent =
+                    `Выполнено: ${s.goals_completed} из ${s.goals_total}`;
+                renderMyTutors();
+            }
+        } catch (e) {
+            console.error('Failed to load stats:', e);
+        }
+    }
+
+    // Tutor: students with balance and private notes
+    function renderStudents(students) {
+        const section = document.getElementById('students-section');
+        const list = document.getElementById('students-list');
+        section.style.display = 'block';
+
+        if (!students.length) {
+            list.innerHTML = '<p class="empty-state">Пока нет учеников — поделитесь invite-кодом</p>';
+            return;
+        }
+
+        list.innerHTML = students.map(s => `
+            <div class="dashboard-card" style="margin-bottom: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                    <h3 style="margin: 0;">${s.full_name}</h3>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span title="Оплаченные уроки">💳 Баланс: <strong id="balance-${s.id}">${s.balance}</strong> ур.</span>
+                        <button class="btn btn-sm btn-secondary" onclick="adjustBalance(${s.id}, 1)">+1</button>
+                        <button class="btn btn-sm btn-secondary" onclick="adjustBalance(${s.id}, -1)">−1</button>
+                        <button class="btn btn-sm btn-secondary" onclick="adjustBalancePrompt(${s.id})">±N</button>
+                    </div>
+                </div>
+                <p style="margin: 0.5rem 0;">
+                    📝 Домашки: ${s.homework_submitted}/${s.homework_assigned} сдано
+                    &nbsp; 🎯 Цели: ${s.goals_completed}/${s.goals_total}
+                </p>
+                <details>
+                    <summary style="cursor: pointer;">🔒 Приватная заметка</summary>
+                    <textarea id="note-${s.id}" rows="3" style="width: 100%; margin-top: 0.5rem;"
+                              placeholder="Заметка о ученике (видна только вам)"></textarea>
+                    <button class="btn btn-sm btn-primary" onclick="saveNote(${s.id})" style="margin-top: 0.5rem;">Сохранить</button>
+                </details>
+            </div>
+        `).join('');
+
+        // Load notes lazily when opened
+        students.forEach(s => {
+            const details = document.querySelector(`#note-${s.id}`).closest('details');
+            details.addEventListener('toggle', async () => {
+                if (details.open && !details.dataset.loaded) {
+                    details.dataset.loaded = '1';
+                    const r = await apiRequest(`/api/students/${s.id}/note`);
+                    if (r.ok) {
+                        const d = await r.json();
+                        document.getElementById(`note-${s.id}`).value = d.content || '';
+                    }
+                }
+            });
+        });
+    }
+
+    async function adjustBalance(studentId, delta) {
+        const r = await apiRequest(`/api/students/${studentId}/balance/adjust`, {
+            method: 'POST',
+            body: JSON.stringify({ delta })
+        });
+        if (r.ok) {
+            const d = await r.json();
+            document.getElementById(`balance-${studentId}`).textContent = d.balance;
+        } else {
+            showError('Не удалось изменить баланс');
+        }
+    }
+
+    async function adjustBalancePrompt(studentId) {
+        const value = prompt('На сколько уроков изменить баланс? (например 8 или -3)');
+        const delta = parseInt(value);
+        if (!delta) return;
+        await adjustBalance(studentId, delta);
+    }
+
+    async function saveNote(studentId) {
+        const content = document.getElementById(`note-${studentId}`).value;
+        const r = await apiRequest(`/api/students/${studentId}/note`, {
+            method: 'PUT',
+            body: JSON.stringify({ content })
+        });
+        if (r.ok) {
+            showSuccess('Заметка сохранена');
+        } else {
+            showError('Не удалось сохранить заметку');
+        }
+    }
+
+    // Student: tutors with prepaid balance
+    async function renderMyTutors() {
+        const r = await apiRequest('/api/my-balance');
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!d.balances.length) return;
+
+        const section = document.getElementById('students-section');
+        document.getElementById('students-section-title').textContent = 'Мои репетиторы';
+        section.style.display = 'block';
+        document.getElementById('students-list').innerHTML = d.balances.map(b => `
+            <div class="dashboard-card" style="margin-bottom: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="margin: 0;">${b.tutor_name}</h3>
+                    <span>💳 Оплачено уроков: <strong>${b.balance}</strong></span>
+                </div>
+            </div>
+        `).join('');
     }
 
     // Copy invite code

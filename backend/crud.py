@@ -41,6 +41,11 @@ def authenticate_user(db: Session, username: str, password: str):
         return False
     if not auth.verify_password(password, user.password_hash):
         return False
+    # Transparently upgrade legacy SHA256 hashes to bcrypt
+    if auth.is_legacy_hash(user.password_hash):
+        user.password_hash = auth.get_password_hash(password)
+        db.commit()
+        db.refresh(user)
     return user
 
 def link_student_to_tutor(db: Session, tutor_id: int, student_id: int):
@@ -268,3 +273,165 @@ def get_unread_by_sender(db: Session, user_id: int):
     ).group_by(models.Message.sender_id).all()
 
     return {sender_id: count for sender_id, count in result}
+
+# Submission CRUD
+def get_homework(db: Session, homework_id: int):
+    return db.query(models.Homework).filter(models.Homework.id == homework_id).first()
+
+def is_assigned_to_homework(db: Session, homework_id: int, student_id: int):
+    return db.query(models.homework_assignments).filter(
+        and_(
+            models.homework_assignments.c.homework_id == homework_id,
+            models.homework_assignments.c.student_id == student_id
+        )
+    ).first() is not None
+
+def upsert_submission(db: Session, homework_id: int, student_id: int, content: str):
+    """Create or update a student's submission (resubmit allowed until graded)"""
+    submission = db.query(models.HomeworkSubmission).filter(
+        and_(
+            models.HomeworkSubmission.homework_id == homework_id,
+            models.HomeworkSubmission.student_id == student_id
+        )
+    ).first()
+    if submission:
+        if submission.grade:
+            return None  # already graded, no resubmission
+        submission.content = content
+        from datetime import datetime
+        submission.submitted_at = datetime.utcnow()
+    else:
+        submission = models.HomeworkSubmission(
+            homework_id=homework_id, student_id=student_id, content=content
+        )
+        db.add(submission)
+    db.commit()
+    db.refresh(submission)
+    return submission
+
+def get_submission(db: Session, submission_id: int):
+    return db.query(models.HomeworkSubmission).filter(
+        models.HomeworkSubmission.id == submission_id
+    ).first()
+
+def get_my_submission(db: Session, homework_id: int, student_id: int):
+    return db.query(models.HomeworkSubmission).filter(
+        and_(
+            models.HomeworkSubmission.homework_id == homework_id,
+            models.HomeworkSubmission.student_id == student_id
+        )
+    ).first()
+
+def get_homework_submissions(db: Session, homework_id: int):
+    return db.query(models.HomeworkSubmission).filter(
+        models.HomeworkSubmission.homework_id == homework_id
+    ).all()
+
+def grade_submission(db: Session, submission_id: int, grade: str, feedback: str = None):
+    submission = get_submission(db, submission_id)
+    if not submission:
+        return None
+    submission.grade = grade
+    submission.feedback = feedback
+    db.commit()
+    db.refresh(submission)
+    return submission
+
+# Attachment CRUD
+def create_attachment(db: Session, uploader_id: int, stored_name: str,
+                      original_name: str, content_type: str, size: int,
+                      homework_id: int = None, submission_id: int = None):
+    attachment = models.Attachment(
+        uploader_id=uploader_id,
+        homework_id=homework_id,
+        submission_id=submission_id,
+        stored_name=stored_name,
+        original_name=original_name,
+        content_type=content_type,
+        size=size
+    )
+    db.add(attachment)
+    db.commit()
+    db.refresh(attachment)
+    return attachment
+
+def get_attachment(db: Session, attachment_id: int):
+    return db.query(models.Attachment).filter(models.Attachment.id == attachment_id).first()
+
+def get_homework_attachments(db: Session, homework_id: int):
+    return db.query(models.Attachment).filter(
+        models.Attachment.homework_id == homework_id
+    ).all()
+
+def get_submission_attachments(db: Session, submission_id: int):
+    return db.query(models.Attachment).filter(
+        models.Attachment.submission_id == submission_id
+    ).all()
+
+# Balance (prepaid lessons) CRUD
+def are_linked(db: Session, tutor_id: int, student_id: int):
+    return db.query(models.tutor_student).filter(
+        and_(
+            models.tutor_student.c.tutor_id == tutor_id,
+            models.tutor_student.c.student_id == student_id
+        )
+    ).first() is not None
+
+def get_balance(db: Session, tutor_id: int, student_id: int):
+    row = db.query(models.tutor_student.c.lessons_paid).filter(
+        and_(
+            models.tutor_student.c.tutor_id == tutor_id,
+            models.tutor_student.c.student_id == student_id
+        )
+    ).first()
+    return (row[0] or 0) if row else None
+
+def adjust_balance(db: Session, tutor_id: int, student_id: int, delta: int):
+    """Add/remove prepaid lessons; returns new balance or None if not linked"""
+    current = get_balance(db, tutor_id, student_id)
+    if current is None:
+        return None
+    new_balance = current + delta
+    db.execute(
+        models.tutor_student.update().where(
+            and_(
+                models.tutor_student.c.tutor_id == tutor_id,
+                models.tutor_student.c.student_id == student_id
+            )
+        ).values(lessons_paid=new_balance)
+    )
+    db.commit()
+    return new_balance
+
+def complete_lesson(db: Session, lesson_id: int, tutor_id: int):
+    """Mark lesson as completed and use up one prepaid lesson"""
+    lesson = db.query(models.Lesson).filter(
+        and_(models.Lesson.id == lesson_id, models.Lesson.tutor_id == tutor_id)
+    ).first()
+    if not lesson or lesson.status == "completed":
+        return None
+    lesson.status = "completed"
+    db.commit()
+    adjust_balance(db, tutor_id, lesson.student_id, -1)
+    db.refresh(lesson)
+    return lesson
+
+# Student notes CRUD
+def get_note(db: Session, tutor_id: int, student_id: int):
+    return db.query(models.StudentNote).filter(
+        and_(
+            models.StudentNote.tutor_id == tutor_id,
+            models.StudentNote.student_id == student_id
+        )
+    ).first()
+
+def upsert_note(db: Session, tutor_id: int, student_id: int, content: str):
+    note = get_note(db, tutor_id, student_id)
+    if note:
+        note.content = content
+    else:
+        note = models.StudentNote(tutor_id=tutor_id, student_id=student_id, content=content)
+        db.add(note)
+    db.commit()
+    db.refresh(note)
+    return note

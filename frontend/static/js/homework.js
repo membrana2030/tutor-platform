@@ -63,8 +63,27 @@ function renderHomework(homework) {
         });
 
         const isOverdue = dueDate < new Date();
-        const statusClass = isOverdue ? 'overdue' : 'active';
-        const statusText = isOverdue ? 'Просрочено' : 'Активное';
+        let statusClass = isOverdue ? 'overdue' : 'active';
+        let statusText = isOverdue ? 'Просрочено' : 'Активное';
+
+        // Student sees their submission status instead
+        if (currentUser.role === 'student' && hw.submission) {
+            statusClass = 'active';
+            statusText = hw.submission.grade
+                ? `Оценка: ${hw.submission.grade}`
+                : 'Сдано, ждёт проверки';
+        }
+
+        const tutorCounts = currentUser.role === 'tutor'
+            ? `<p><strong>Сдали:</strong> ${hw.submitted_count} из ${hw.assigned_count}
+               (проверено: ${hw.graded_count})</p>`
+            : '';
+
+        const attachmentsLine = (hw.attachments || []).length
+            ? `<p><strong>Файлы:</strong> ${hw.attachments.map(a =>
+                `<a href="#" onclick="downloadFile(${a.id}, '${escapeAttr(a.original_name)}'); return false;">📎 ${a.original_name}</a>`
+              ).join(', ')}</p>`
+            : '';
 
         return `
             <div class="homework-card ${statusClass}">
@@ -75,21 +94,50 @@ function renderHomework(homework) {
                 <div class="homework-meta">
                     <p><strong>Описание:</strong> ${hw.description || 'Нет описания'}</p>
                     <p><strong>Срок:</strong> ${dueDateStr}</p>
-                    <p><strong>Создано:</strong> ${new Date(hw.created_at).toLocaleDateString('ru-RU')}</p>
+                    ${tutorCounts}
+                    ${attachmentsLine}
                 </div>
                 <div class="homework-actions">
                     ${currentUser.role === 'tutor' ? `
-                        <button class="btn btn-sm btn-secondary" onclick="viewHomework(${hw.id})">Посмотреть</button>
+                        <button class="btn btn-sm btn-primary" onclick="viewHomework(${hw.id})">Работы учеников</button>
                         <button class="btn btn-sm btn-danger" onclick="deleteHomework(${hw.id})">Удалить</button>
                     ` : `
-                        <button class="btn btn-sm btn-primary" onclick="submitHomework(${hw.id})">Сдать работу</button>
-                        <button class="btn btn-sm btn-secondary" onclick="viewHomework(${hw.id})">Подробнее</button>
+                        <button class="btn btn-sm btn-primary" onclick="submitHomework(${hw.id})">
+                            ${hw.submission ? (hw.submission.grade ? 'Посмотреть работу' : 'Изменить работу') : 'Сдать работу'}
+                        </button>
                     `}
                 </div>
             </div>
         `;
     }).join('');
 }
+
+// Escape a string for use inside a JS string in an HTML attribute
+function escapeAttr(text) {
+    return String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// Download attachment with auth header
+async function downloadFile(id, name) {
+    try {
+        const response = await apiRequest(`/api/files/${id}`);
+        if (!response.ok) {
+            showError('Не удалось скачать файл');
+            return;
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error('Download failed:', error);
+        showError('Ошибка скачивания');
+    }
+}
+window.downloadFile = downloadFile;
 
 // Setup event listeners
 function setupEventListeners() {
@@ -213,17 +261,236 @@ async function createHomework(formData) {
     }
 }
 
-// View homework details
+// View submissions (tutor)
 async function viewHomework(id) {
-    await showInfo('Функция просмотра в разработке');
-    // TODO: Show homework details modal with submissions
+    let data;
+    try {
+        const response = await apiRequest(`/api/homework/${id}/submissions`);
+        data = await response.json();
+    } catch (error) {
+        showError('Не удалось загрузить работы');
+        return;
+    }
+
+    const submittedIds = new Set(data.submissions.map(s => s.student_id));
+    const notSubmitted = data.assigned_students.filter(s => !submittedIds.has(s.id));
+
+    const submissionCards = data.submissions.map(s => `
+        <div class="homework-card" style="margin-bottom: 1rem;">
+            <div class="homework-header">
+                <h4>${s.student_name}</h4>
+                <span class="homework-badge badge-${s.grade ? 'active' : 'overdue'}">
+                    ${s.grade ? `Оценка: ${s.grade}` : 'Не проверено'}
+                </span>
+            </div>
+            <p style="white-space: pre-wrap; margin: 0.5rem 0;">${escapeHtmlHw(s.content)}</p>
+            ${s.attachments.length ? `<p>${s.attachments.map(a =>
+                `<a href="#" onclick="downloadFile(${a.id}, '${escapeAttr(a.original_name)}'); return false;">📎 ${a.original_name}</a>`
+            ).join(', ')}</p>` : ''}
+            <p><small>Сдано: ${new Date(s.submitted_at).toLocaleString('ru-RU')}</small></p>
+            ${s.feedback ? `<p><strong>Комментарий:</strong> ${escapeHtmlHw(s.feedback)}</p>` : ''}
+            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                <input type="text" id="grade-${s.id}" placeholder="Оценка (напр. 5)"
+                       value="${s.grade || ''}" style="width: 130px;">
+                <input type="text" id="feedback-${s.id}" placeholder="Комментарий"
+                       value="${s.feedback ? escapeAttr(s.feedback) : ''}" style="flex: 1;">
+                <button class="btn btn-sm btn-primary" onclick="gradeSubmission(${s.id}, ${id})">Оценить</button>
+            </div>
+        </div>
+    `).join('');
+
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width: 700px; max-height: 85vh; overflow-y: auto;">
+            <h2>Работы: ${data.homework.title}</h2>
+            <div class="form-group">
+                <label>Прикрепить файл к заданию (увидят все ученики)</label>
+                <input type="file" id="hw-file-input">
+                <button class="btn btn-sm btn-secondary" onclick="uploadHomeworkFile(${id})" style="margin-top: 0.5rem;">Загрузить</button>
+            </div>
+            <hr style="margin: 1rem 0;">
+            ${submissionCards || '<p class="empty-state">Пока никто не сдал работу</p>'}
+            ${notSubmitted.length ? `<p><strong>Не сдали:</strong> ${notSubmitted.map(s => s.full_name).join(', ')}</p>` : ''}
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Закрыть</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
 }
 
-// Submit homework (for students)
-async function submitHomework(id) {
-    await showInfo('Функция сдачи работы в разработке');
-    // TODO: Show submission form modal
+// Grade a submission (tutor)
+async function gradeSubmission(submissionId, homeworkId) {
+    const grade = document.getElementById(`grade-${submissionId}`).value.trim();
+    const feedback = document.getElementById(`feedback-${submissionId}`).value.trim();
+    if (!grade) {
+        showError('Укажите оценку');
+        return;
+    }
+
+    try {
+        const response = await apiRequest(`/api/submissions/${submissionId}/grade`, {
+            method: 'POST',
+            body: JSON.stringify({ grade, feedback: feedback || null })
+        });
+        if (response.ok) {
+            showSuccess('Оценка сохранена');
+            closeModal();
+            await viewHomework(homeworkId);
+            await loadTutorHomework();
+        } else {
+            const error = await response.json();
+            showError(error.detail || 'Ошибка сохранения оценки');
+        }
+    } catch (error) {
+        showError('Ошибка соединения');
+    }
 }
+window.gradeSubmission = gradeSubmission;
+
+// Upload a file to homework (tutor)
+async function uploadHomeworkFile(homeworkId) {
+    const input = document.getElementById('hw-file-input');
+    if (!input.files.length) {
+        showError('Выберите файл');
+        return;
+    }
+    const ok = await uploadFileTo(`/api/homework/${homeworkId}/files`, input.files[0]);
+    if (ok) {
+        showSuccess('Файл прикреплён');
+        input.value = '';
+        await loadTutorHomework();
+    }
+}
+window.uploadHomeworkFile = uploadHomeworkFile;
+
+// Shared multipart upload helper
+async function uploadFileTo(url, file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${getToken()}` },
+            body: formData
+        });
+        if (response.ok) return true;
+        const error = await response.json();
+        showError(error.detail || 'Ошибка загрузки файла');
+        return false;
+    } catch (error) {
+        showError('Ошибка соединения');
+        return false;
+    }
+}
+
+// Submit homework (student)
+async function submitHomework(id) {
+    const hw = allHomework.find(h => h.id === id);
+    if (!hw) return;
+    const sub = hw.submission;
+    const graded = sub && sub.grade;
+
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width: 600px; max-height: 85vh; overflow-y: auto;">
+            <h2>${hw.title}</h2>
+            <p style="white-space: pre-wrap;">${escapeHtmlHw(hw.description || '')}</p>
+            ${(hw.attachments || []).length ? `<p><strong>Файлы задания:</strong> ${hw.attachments.map(a =>
+                `<a href="#" onclick="downloadFile(${a.id}, '${escapeAttr(a.original_name)}'); return false;">📎 ${a.original_name}</a>`
+            ).join(', ')}</p>` : ''}
+            <hr style="margin: 1rem 0;">
+            ${graded ? `
+                <p><strong>Оценка:</strong> ${sub.grade}</p>
+                ${sub.feedback ? `<p><strong>Комментарий репетитора:</strong> ${escapeHtmlHw(sub.feedback)}</p>` : ''}
+                <p style="white-space: pre-wrap;"><strong>Ваш ответ:</strong><br>${escapeHtmlHw(sub.content)}</p>
+            ` : `
+                <div class="form-group">
+                    <label>Ваш ответ</label>
+                    <textarea id="submission-content" rows="6" placeholder="Решение, ответы, комментарии...">${sub ? escapeHtmlHw(sub.content) : ''}</textarea>
+                </div>
+                <button class="btn btn-primary" onclick="saveSubmission(${id})">${sub ? 'Обновить ответ' : 'Сдать работу'}</button>
+            `}
+            <div id="submission-files-section" style="margin-top: 1rem;">
+                ${sub ? renderSubmissionFiles(sub, graded) : '<p><small>Файлы можно прикрепить после отправки ответа</small></p>'}
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Закрыть</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+}
+
+function renderSubmissionFiles(sub, graded) {
+    const files = (sub.attachments || []).map(a =>
+        `<a href="#" onclick="downloadFile(${a.id}, '${escapeAttr(a.original_name)}'); return false;">📎 ${a.original_name}</a>`
+    ).join(', ');
+    return `
+        ${files ? `<p><strong>Мои файлы:</strong> ${files}</p>` : ''}
+        ${graded ? '' : `
+            <input type="file" id="sub-file-input">
+            <button class="btn btn-sm btn-secondary" onclick="uploadSubmissionFile(${sub.id})" style="margin-top: 0.5rem;">Прикрепить файл</button>
+        `}
+    `;
+}
+
+// Save student's answer
+async function saveSubmission(homeworkId) {
+    const content = document.getElementById('submission-content').value.trim();
+    if (!content) {
+        showError('Напишите ответ');
+        return;
+    }
+
+    try {
+        const response = await apiRequest(`/api/homework/${homeworkId}/submit`, {
+            method: 'POST',
+            body: JSON.stringify({ content })
+        });
+        if (response.ok) {
+            showSuccess('Работа отправлена');
+            closeModal();
+            await loadStudentHomework();
+            submitHomework(homeworkId); // reopen with file upload available
+        } else {
+            const error = await response.json();
+            showError(error.detail || 'Ошибка отправки');
+        }
+    } catch (error) {
+        showError('Ошибка соединения');
+    }
+}
+window.saveSubmission = saveSubmission;
+
+// Upload a file to own submission (student)
+async function uploadSubmissionFile(submissionId) {
+    const input = document.getElementById('sub-file-input');
+    if (!input.files.length) {
+        showError('Выберите файл');
+        return;
+    }
+    const ok = await uploadFileTo(`/api/submissions/${submissionId}/files`, input.files[0]);
+    if (ok) {
+        showSuccess('Файл прикреплён');
+        const hwId = allHomework.find(h => h.submission && h.submission.id === submissionId)?.id;
+        await loadStudentHomework();
+        closeModal();
+        if (hwId) submitHomework(hwId);
+    }
+}
+window.uploadSubmissionFile = uploadSubmissionFile;
+
+// Local HTML escape (homework page)
+function escapeHtmlHw(text) {
+    const div = document.createElement('div');
+    div.textContent = text || '';
+    return div.innerHTML;
+}
+window.viewHomework = viewHomework;
+window.submitHomework = submitHomework;
 
 // Delete homework
 async function deleteHomework(id) {

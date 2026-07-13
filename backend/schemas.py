@@ -85,6 +85,42 @@ class Goal(GoalBase):
     class Config:
         from_attributes = True
 
+# Submission schemas
+class SubmissionCreate(BaseModel):
+    content: str
+
+class SubmissionGrade(BaseModel):
+    grade: str
+    feedback: Optional[str] = None
+
+class Attachment(BaseModel):
+    id: int
+    original_name: str
+    size: int
+
+    class Config:
+        from_attributes = True
+
+class Submission(BaseModel):
+    id: int
+    homework_id: int
+    student_id: int
+    content: str
+    submitted_at: datetime
+    grade: Optional[str] = None
+    feedback: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+# Note schemas
+class NoteUpdate(BaseModel):
+    content: str
+
+# Balance schemas
+class BalanceAdjust(BaseModel):
+    delta: int
+
 # Message schemas
 class MessageBase(BaseModel):
     content: str

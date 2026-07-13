@@ -64,9 +64,8 @@ function renderLessons(lessons) {
                 </div>
                 <div class="lesson-actions">
                     ${lesson.status === 'scheduled' ? `
-                        <button class="btn btn-sm" onclick="startLesson(${lesson.id})">Начать урок</button>
                         ${currentUser.role === 'tutor' ? `
-                            <button class="btn btn-sm btn-secondary" onclick="editLesson(${lesson.id})">Редактировать</button>
+                            <button class="btn btn-sm btn-primary" onclick="completeLesson(${lesson.id})">✓ Проведён</button>
                             <button class="btn btn-sm btn-danger" onclick="cancelLesson(${lesson.id})">Отменить</button>
                             ${lesson.is_recurring ? `
                                 <button class="btn btn-sm btn-danger" onclick="cancelRecurringLessons('${lesson.recurring_group_id}')">Отменить всю серию</button>
@@ -87,6 +86,11 @@ function setupEventListeners() {
         addBtn.addEventListener('click', showCreateLessonModal);
     } else if (addBtn) {
         addBtn.style.display = 'none';
+    }
+
+    const exportBtn = document.getElementById('export-ical-btn');
+    if (exportBtn) {
+        exportBtn.addEventListener('click', exportIcal);
     }
 
     // Filter buttons
@@ -258,10 +262,46 @@ function closeModal() {
     }
 }
 
-// Start lesson
-async function startLesson(id) {
-    await showInfo('Функция начала урока в разработке');
-    // TODO: Redirect to lesson page with whiteboard/video
+// Mark lesson as completed (uses up one prepaid lesson)
+async function completeLesson(id) {
+    const confirmed = await showConfirm('Отметить урок как проведённый? С баланса ученика спишется 1 оплаченный урок.', 'Завершение урока');
+    if (!confirmed) return;
+
+    try {
+        const response = await apiRequest(`/api/lessons/${id}/complete`, { method: 'PATCH' });
+        if (response.ok) {
+            const data = await response.json();
+            await loadLessons();
+            showSuccess(`Урок завершён. Остаток оплаченных уроков: ${data.balance}`);
+        } else {
+            const error = await response.json();
+            showError(error.detail || 'Ошибка завершения урока');
+        }
+    } catch (error) {
+        showError('Ошибка соединения');
+    }
+}
+window.completeLesson = completeLesson;
+
+// Download schedule as .ics
+async function exportIcal() {
+    try {
+        const response = await fetch(`/api/schedule.ics?token=${getToken()}`);
+        if (!response.ok) {
+            showError('Не удалось экспортировать расписание');
+            return;
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'schedule.ics';
+        a.click();
+        URL.revokeObjectURL(url);
+        showSuccess('Файл скачан — откройте его в Google/Apple календаре');
+    } catch (error) {
+        showError('Ошибка соединения');
+    }
 }
 
 // Cancel lesson

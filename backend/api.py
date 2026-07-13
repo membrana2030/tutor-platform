@@ -1,11 +1,19 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi.responses import FileResponse, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from datetime import timedelta
+from pathlib import Path
+import uuid
 import crud
 import schemas
 import auth
 import database
+
+UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp",
+                      ".doc", ".docx", ".txt", ".zip"}
 
 router = APIRouter(prefix="/api", tags=["api"])
 security = HTTPBearer()
@@ -229,14 +237,46 @@ def get_homework(
     db: Session = Depends(get_db)
 ):
     """
-    Get homework (tutor sees their created homework, student sees assigned homework)
+    Get homework with submission info
+    (tutor sees their created homework, student sees assigned homework)
     """
-    if current_user.role == "tutor":
-        homework = crud.get_tutor_homework(db, tutor_id=current_user.id)
-    else:
-        homework = crud.get_student_homework(db, student_id=current_user.id)
+    def attachments_of(hw):
+        return [
+            {"id": a.id, "original_name": a.original_name, "size": a.size}
+            for a in crud.get_homework_attachments(db, hw.id)
+        ]
 
-    return {"homework": homework}
+    result = []
+    if current_user.role == "tutor":
+        for hw in crud.get_tutor_homework(db, tutor_id=current_user.id):
+            submissions = crud.get_homework_submissions(db, hw.id)
+            result.append({
+                "id": hw.id, "title": hw.title, "description": hw.description,
+                "due_date": hw.due_date, "created_at": hw.created_at,
+                "attachments": attachments_of(hw),
+                "assigned_count": len(hw.assigned_students),
+                "submitted_count": len(submissions),
+                "graded_count": len([s for s in submissions if s.grade]),
+            })
+    else:
+        for hw in crud.get_student_homework(db, student_id=current_user.id):
+            sub = crud.get_my_submission(db, hw.id, current_user.id)
+            result.append({
+                "id": hw.id, "title": hw.title, "description": hw.description,
+                "due_date": hw.due_date, "created_at": hw.created_at,
+                "attachments": attachments_of(hw),
+                "submission": {
+                    "id": sub.id, "content": sub.content,
+                    "submitted_at": sub.submitted_at,
+                    "grade": sub.grade, "feedback": sub.feedback,
+                    "attachments": [
+                        {"id": a.id, "original_name": a.original_name, "size": a.size}
+                        for a in crud.get_submission_attachments(db, sub.id)
+                    ],
+                } if sub else None,
+            })
+
+    return {"homework": result}
 
 # ============================================
 # GOAL ENDPOINTS
@@ -408,3 +448,417 @@ def cancel_recurring_lessons(
 
     crud.delete_recurring_lessons(db, recurring_group_id=recurring_group_id)
     return {"message": "Recurring lessons cancelled"}
+
+@router.patch("/lessons/{lesson_id}/complete")
+def complete_lesson(
+    lesson_id: int,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Mark lesson as completed (uses up one prepaid lesson from the balance)
+    """
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors can complete lessons")
+
+    lesson = crud.complete_lesson(db, lesson_id=lesson_id, tutor_id=current_user.id)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found or already completed")
+
+    balance = crud.get_balance(db, current_user.id, lesson.student_id)
+    return {"message": "Lesson completed", "lesson_id": lesson.id, "balance": balance}
+
+# ============================================
+# HOMEWORK SUBMISSIONS
+# ============================================
+
+@router.post("/homework/{homework_id}/submit", response_model=schemas.Submission)
+def submit_homework(
+    homework_id: int,
+    submission: schemas.SubmissionCreate,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Student submits (or resubmits until graded) their homework
+    """
+    if current_user.role != "student":
+        raise HTTPException(status_code=403, detail="Only students can submit homework")
+    if not crud.is_assigned_to_homework(db, homework_id, current_user.id):
+        raise HTTPException(status_code=404, detail="Homework not found")
+
+    result = crud.upsert_submission(db, homework_id, current_user.id, submission.content)
+    if result is None:
+        raise HTTPException(status_code=400, detail="Homework already graded, resubmission not allowed")
+    return result
+
+@router.get("/homework/{homework_id}/submissions")
+def get_homework_submissions(
+    homework_id: int,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Tutor views all submissions for their homework
+    """
+    hw = crud.get_homework(db, homework_id)
+    if not hw or hw.tutor_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Homework not found")
+
+    submissions = crud.get_homework_submissions(db, homework_id)
+    return {
+        "homework": {"id": hw.id, "title": hw.title},
+        "assigned_students": [
+            {"id": st.id, "full_name": st.full_name} for st in hw.assigned_students
+        ],
+        "submissions": [
+            {
+                "id": s.id, "student_id": s.student_id,
+                "student_name": s.student.full_name,
+                "content": s.content, "submitted_at": s.submitted_at,
+                "grade": s.grade, "feedback": s.feedback,
+                "attachments": [
+                    {"id": a.id, "original_name": a.original_name, "size": a.size}
+                    for a in crud.get_submission_attachments(db, s.id)
+                ],
+            }
+            for s in submissions
+        ],
+    }
+
+@router.post("/submissions/{submission_id}/grade", response_model=schemas.Submission)
+def grade_submission(
+    submission_id: int,
+    grade: schemas.SubmissionGrade,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Tutor grades a submission and leaves feedback
+    """
+    submission = crud.get_submission(db, submission_id)
+    if not submission:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    hw = crud.get_homework(db, submission.homework_id)
+    if hw.tutor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your homework")
+
+    return crud.grade_submission(db, submission_id, grade.grade, grade.feedback)
+
+# ============================================
+# FILE ATTACHMENTS
+# ============================================
+
+def _save_upload(file: UploadFile, uploader_id: int, db: Session,
+                 homework_id: int = None, submission_id: int = None):
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(status_code=400, detail=f"File type {ext or '(none)'} not allowed")
+
+    content = file.file.read(MAX_FILE_SIZE + 1)
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
+
+    UPLOAD_DIR.mkdir(exist_ok=True)
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    (UPLOAD_DIR / stored_name).write_bytes(content)
+
+    return crud.create_attachment(
+        db, uploader_id=uploader_id, stored_name=stored_name,
+        original_name=file.filename, content_type=file.content_type or "application/octet-stream",
+        size=len(content), homework_id=homework_id, submission_id=submission_id
+    )
+
+@router.post("/homework/{homework_id}/files", response_model=schemas.Attachment)
+def upload_homework_file(
+    homework_id: int,
+    file: UploadFile = File(...),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Tutor attaches a file to their homework
+    """
+    hw = crud.get_homework(db, homework_id)
+    if not hw or hw.tutor_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Homework not found")
+    return _save_upload(file, current_user.id, db, homework_id=homework_id)
+
+@router.post("/submissions/{submission_id}/files", response_model=schemas.Attachment)
+def upload_submission_file(
+    submission_id: int,
+    file: UploadFile = File(...),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Student attaches a file to their submission
+    """
+    submission = crud.get_submission(db, submission_id)
+    if not submission or submission.student_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    if submission.grade:
+        raise HTTPException(status_code=400, detail="Already graded")
+    return _save_upload(file, current_user.id, db, submission_id=submission_id)
+
+@router.get("/files/{attachment_id}")
+def download_file(
+    attachment_id: int,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Download an attachment (homework participants only)
+    """
+    att = crud.get_attachment(db, attachment_id)
+    if not att:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    allowed = att.uploader_id == current_user.id
+    if not allowed and att.homework_id:
+        hw = crud.get_homework(db, att.homework_id)
+        allowed = hw and (
+            hw.tutor_id == current_user.id
+            or crud.is_assigned_to_homework(db, hw.id, current_user.id)
+        )
+    if not allowed and att.submission_id:
+        sub = crud.get_submission(db, att.submission_id)
+        if sub:
+            hw = crud.get_homework(db, sub.homework_id)
+            allowed = hw and hw.tutor_id == current_user.id
+    if not allowed:
+        raise HTTPException(status_code=403, detail="No access to this file")
+
+    path = UPLOAD_DIR / att.stored_name
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="File missing on disk")
+    return FileResponse(path, filename=att.original_name, media_type=att.content_type)
+
+# ============================================
+# PREPAID LESSONS BALANCE
+# ============================================
+
+@router.get("/students/{student_id}/balance")
+def get_student_balance(
+    student_id: int,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Tutor checks prepaid lessons balance of their student
+    """
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors can view balances")
+    balance = crud.get_balance(db, current_user.id, student_id)
+    if balance is None:
+        raise HTTPException(status_code=404, detail="Student not linked to you")
+    return {"student_id": student_id, "balance": balance}
+
+@router.post("/students/{student_id}/balance/adjust")
+def adjust_student_balance(
+    student_id: int,
+    adjust: schemas.BalanceAdjust,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Tutor adds/removes prepaid lessons (e.g. +8 after payment)
+    """
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors can adjust balances")
+    balance = crud.adjust_balance(db, current_user.id, student_id, adjust.delta)
+    if balance is None:
+        raise HTTPException(status_code=404, detail="Student not linked to you")
+    return {"student_id": student_id, "balance": balance}
+
+@router.get("/my-balance")
+def get_my_balance(
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Student sees their prepaid balance with each tutor
+    """
+    if current_user.role != "student":
+        raise HTTPException(status_code=403, detail="Students only")
+    return {
+        "balances": [
+            {
+                "tutor_id": t.id,
+                "tutor_name": t.full_name,
+                "balance": crud.get_balance(db, t.id, current_user.id) or 0,
+            }
+            for t in crud.get_student_tutors(db, student_id=current_user.id)
+        ]
+    }
+
+# ============================================
+# PRIVATE STUDENT NOTES
+# ============================================
+
+@router.get("/students/{student_id}/note")
+def get_student_note(
+    student_id: int,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Tutor's private note about a student
+    """
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors have notes")
+    if not crud.are_linked(db, current_user.id, student_id):
+        raise HTTPException(status_code=404, detail="Student not linked to you")
+    note = crud.get_note(db, current_user.id, student_id)
+    return {"content": note.content if note else "", "updated_at": note.updated_at if note else None}
+
+@router.put("/students/{student_id}/note")
+def save_student_note(
+    student_id: int,
+    note: schemas.NoteUpdate,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Save tutor's private note about a student
+    """
+    if current_user.role != "tutor":
+        raise HTTPException(status_code=403, detail="Only tutors have notes")
+    if not crud.are_linked(db, current_user.id, student_id):
+        raise HTTPException(status_code=404, detail="Student not linked to you")
+    saved = crud.upsert_note(db, current_user.id, student_id, note.content)
+    return {"content": saved.content, "updated_at": saved.updated_at}
+
+# ============================================
+# ICAL EXPORT
+# ============================================
+
+def _ical_escape(text: str) -> str:
+    return (text or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+@router.get("/schedule.ics")
+def export_schedule_ics(
+    token: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Export lessons as iCalendar file (token via query so it works as a plain link)
+    """
+    payload = auth.decode_access_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    user = crud.get_user_by_username(db, username=payload.get("sub"))
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if user.role == "tutor":
+        lessons = crud.get_tutor_lessons(db, tutor_id=user.id, limit=500)
+    else:
+        lessons = crud.get_student_lessons(db, student_id=user.id, limit=500)
+
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Tutor Platform//RU",
+        "CALSCALE:GREGORIAN",
+        "X-WR-CALNAME:Уроки — Tutor Platform",
+    ]
+    for lesson in lessons:
+        if lesson.status == "cancelled":
+            continue
+        start = lesson.scheduled_at
+        end = start + timedelta(minutes=lesson.duration_minutes or 60)
+        lines += [
+            "BEGIN:VEVENT",
+            f"UID:lesson-{lesson.id}@tutor-platform",
+            f"DTSTAMP:{lesson.created_at.strftime('%Y%m%dT%H%M%S')}",
+            f"DTSTART:{start.strftime('%Y%m%dT%H%M%S')}",
+            f"DTEND:{end.strftime('%Y%m%dT%H%M%S')}",
+            f"SUMMARY:{_ical_escape(lesson.title)}",
+            f"DESCRIPTION:{_ical_escape(lesson.description)}",
+            "END:VEVENT",
+        ]
+    lines.append("END:VCALENDAR")
+
+    return Response(
+        content="\r\n".join(lines) + "\r\n",
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="schedule.ics"'},
+    )
+
+# ============================================
+# ANALYTICS
+# ============================================
+
+@router.get("/stats")
+def get_stats(
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Progress stats for analytics charts
+    """
+    from datetime import datetime, timedelta as td
+
+    def student_stats(student_id, tutor_id=None):
+        hw_list = crud.get_student_homework(db, student_id=student_id)
+        if tutor_id:
+            hw_list = [h for h in hw_list if h.tutor_id == tutor_id]
+        submitted = graded = 0
+        for hw in hw_list:
+            sub = crud.get_my_submission(db, hw.id, student_id)
+            if sub:
+                submitted += 1
+                if sub.grade:
+                    graded += 1
+        goals = crud.get_student_goals(db, student_id=student_id)
+        if tutor_id:
+            goals = [g for g in goals if g.tutor_id == tutor_id]
+        return {
+            "homework_assigned": len(hw_list),
+            "homework_submitted": submitted,
+            "homework_graded": graded,
+            "goals_total": len(goals),
+            "goals_completed": len([g for g in goals if g.completed]),
+        }
+
+    def lessons_by_week(lessons, weeks=8):
+        now = datetime.utcnow()
+        buckets = []
+        for i in range(weeks - 1, -1, -1):
+            week_start = now - td(weeks=i, days=now.weekday())
+            week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
+            week_end = week_start + td(weeks=1)
+            count = len([
+                l for l in lessons
+                if week_start <= l.scheduled_at < week_end and l.status != "cancelled"
+            ])
+            buckets.append({"week": week_start.strftime("%d.%m"), "lessons": count})
+        return buckets
+
+    if current_user.role == "tutor":
+        lessons = crud.get_tutor_lessons(db, tutor_id=current_user.id, limit=1000)
+        students = crud.get_tutor_students(db, tutor_id=current_user.id)
+        return {
+            "role": "tutor",
+            "lessons_by_week": lessons_by_week(lessons),
+            "lessons_completed": len([l for l in lessons if l.status == "completed"]),
+            "lessons_scheduled": len([l for l in lessons if l.status == "scheduled"]),
+            "students": [
+                {
+                    "id": s.id, "full_name": s.full_name,
+                    "balance": crud.get_balance(db, current_user.id, s.id) or 0,
+                    **student_stats(s.id, tutor_id=current_user.id),
+                }
+                for s in students
+            ],
+        }
+    else:
+        lessons = crud.get_student_lessons(db, student_id=current_user.id, limit=1000)
+        return {
+            "role": "student",
+            "lessons_by_week": lessons_by_week(lessons),
+            "lessons_completed": len([l for l in lessons if l.status == "completed"]),
+            "lessons_scheduled": len([l for l in lessons if l.status == "scheduled"]),
+            **student_stats(current_user.id),
+        }
