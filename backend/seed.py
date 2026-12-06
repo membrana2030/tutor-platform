@@ -8,10 +8,8 @@ Test accounts:
 """
 from datetime import datetime, timedelta
 
-import auth
 import crud
 import database
-import models
 import schemas
 
 database.Base.metadata.create_all(bind=database.engine)
