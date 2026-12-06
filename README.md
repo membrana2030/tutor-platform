@@ -100,6 +100,17 @@ ruff check backend tests
 
 Interactive docs at `/docs` when the server is running. Request examples (in Russian): [docs/api-examples.ru.md](docs/api-examples.ru.md).
 
+## Status and roadmap
+
+Working v1, developed as a personal project. Known gaps, roughly in priority order:
+
+- [ ] Edit existing lessons and goals (create and delete work; edit is not implemented)
+- [ ] Filter homework by status
+- [ ] Password reset and email notifications
+- [ ] Restrict CORS origins for production (currently `*`)
+- [ ] Alembic migrations and PostgreSQL for multi-instance deployment
+- [ ] English UI (i18n)
+
 ## License
 
 MIT
