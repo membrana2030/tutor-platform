@@ -1,0 +1,3 @@
+[lint]
+# E712: SQLAlchemy filters need "== True"; E741: short loop names in comprehensions
+ignore = ["E712", "E741"]
