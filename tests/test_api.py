@@ -58,6 +58,9 @@ def test_tutor_creates_lesson_student_sees_it(client, linked):
     assert r.status_code == 200, r.text
     lessons = client.get("/api/lessons", headers=s_headers).json()["lessons"]
     assert [l["title"] for l in lessons] == ["Algebra"]
+    # Both sides' names are included so the schedule can show who the lesson is with.
+    assert lessons[0]["student"]["full_name"] == s_user["full_name"]
+    assert lessons[0]["tutor"]["full_name"] == "Tutor"
 
 
 def test_recurring_lessons_create_one_per_week(client, linked):

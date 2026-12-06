@@ -211,7 +211,16 @@ def get_lessons(
     else:
         lessons = crud.get_student_lessons(db, student_id=current_user.id)
 
-    return {"lessons": lessons}
+    return {"lessons": [_lesson_with_people(lesson) for lesson in lessons]}
+
+
+def _lesson_with_people(lesson):
+    """Lesson columns plus tutor/student names (the UI shows the other side's name)."""
+    data = {c.name: getattr(lesson, c.name) for c in lesson.__table__.columns}
+    for side in ("tutor", "student"):
+        person = getattr(lesson, side)
+        data[side] = {"id": person.id, "full_name": person.full_name} if person else None
+    return data
 
 # ============================================
 # HOMEWORK ENDPOINTS
