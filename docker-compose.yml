@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+    volumes:
+      - db:/data
+      - uploads:/app/uploads
+
+volumes:
+  db:
+  uploads:
