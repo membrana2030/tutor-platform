@@ -10,8 +10,6 @@ I built it for my own math tutoring. One tutor account manages many students; ea
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.jpg) | ![Schedule](docs/screenshots/schedule.jpg) |
 
-*The UI is in Russian because my students are Russian-speaking.*
-
 ## Quick start
 
 ```bash
@@ -98,7 +96,7 @@ ruff check backend tests
 
 ## API
 
-Interactive docs at `/docs` when the server is running. Request examples (in Russian): [docs/api-examples.ru.md](docs/api-examples.ru.md).
+Interactive docs at `/docs` when the server is running. A `curl` walkthrough of the main flow: [docs/api-examples.md](docs/api-examples.md).
 
 ## Status and roadmap
 
@@ -109,7 +107,6 @@ Working v1, developed as a personal project. Known gaps, roughly in priority ord
 - [ ] Password reset and email notifications
 - [ ] Restrict CORS origins for production (currently `*`)
 - [ ] Alembic migrations and PostgreSQL for multi-instance deployment
-- [ ] English UI (i18n)
 
 ## License
 

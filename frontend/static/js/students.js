@@ -13,7 +13,7 @@ async function initStudents() {
         const response = await apiRequest('/api/stats');
         stats = await response.json();
     } catch (error) {
-        showError('Не удалось загрузить учеников');
+        showError('Could not load students');
         return;
     }
 
@@ -26,8 +26,8 @@ function renderStudents(students) {
     if (!students.length) {
         list.innerHTML = `
             <div class="dashboard-card">
-                <p class="empty-state">Пока нет учеников.<br>
-                Поделитесь invite-кодом с главной страницы — ученик введёт его при привязке.</p>
+                <p class="empty-state">No students yet.<br>
+                Share the invite code from the dashboard; the student enters it to link to you.</p>
             </div>
         `;
         return;
@@ -38,31 +38,31 @@ function renderStudents(students) {
             <div class="student-card-header">
                 <h3>${s.full_name}</h3>
                 <div class="balance-controls">
-                    <span title="Оплаченные уроки">💳 <strong id="balance-${s.id}">${s.balance}</strong> ур.</span>
+                    <span title="Prepaid lessons">💳 <strong id="balance-${s.id}">${s.balance}</strong> lessons</span>
                     <button class="btn btn-sm btn-secondary" onclick="adjustBalance(${s.id}, 1)">+1</button>
                     <button class="btn btn-sm btn-secondary" onclick="adjustBalance(${s.id}, -1)">−1</button>
                     <button class="btn btn-sm btn-secondary" onclick="adjustBalancePrompt(${s.id})">±N</button>
                 </div>
             </div>
             <p class="student-card-stats">
-                📝 Домашки: ${s.homework_submitted}/${s.homework_assigned} сдано
-                (${s.homework_graded} проверено) &nbsp;·&nbsp;
-                🎯 Цели: ${s.goals_completed}/${s.goals_total}
+                📝 Homework: ${s.homework_submitted}/${s.homework_assigned} submitted
+                (${s.homework_graded} graded) &nbsp;·&nbsp;
+                🎯 Goals: ${s.goals_completed}/${s.goals_total}
             </p>
             <div class="rate-row">
-                <label for="rate-${s.id}">💰 Ставка:</label>
+                <label for="rate-${s.id}">💰 Rate:</label>
                 <input type="number" id="rate-${s.id}" min="0" step="50" value="${s.rate}">
-                <span>₽/урок</span>
-                <button class="btn btn-sm btn-secondary" onclick="saveRate(${s.id})">Сохранить</button>
-                <span class="rate-earned">Заработано с этого ученика: <strong>${s.earned.toLocaleString('ru-RU')} ₽</strong></span>
+                <span>₪/lesson</span>
+                <button class="btn btn-sm btn-secondary" onclick="saveRate(${s.id})">Save</button>
+                <span class="rate-earned">Earned from this student: <strong>₪${s.earned.toLocaleString('en-US')}</strong></span>
             </div>
             <div class="note-block">
-                <label>🔒 Приватная заметка <small>(видна только вам)</small></label>
+                <label>🔒 Private note <small>(only you can see it)</small></label>
                 <textarea id="note-${s.id}" rows="3"
-                          placeholder="Сильные и слабые стороны, что повторить, особенности..."></textarea>
+                          placeholder="Strengths, weak spots, what to review..."></textarea>
                 <div class="note-actions">
                     <span class="note-status" id="note-status-${s.id}"></span>
-                    <button class="btn btn-sm btn-primary" onclick="saveNote(${s.id})">Сохранить</button>
+                    <button class="btn btn-sm btn-primary" onclick="saveNote(${s.id})">Save</button>
                 </div>
             </div>
         </div>
@@ -87,13 +87,13 @@ async function adjustBalance(studentId, delta) {
         const d = await r.json();
         document.getElementById(`balance-${studentId}`).textContent = d.balance;
     } else {
-        showError('Не удалось изменить баланс');
+        showError('Could not change the balance');
     }
 }
 window.adjustBalance = adjustBalance;
 
 async function adjustBalancePrompt(studentId) {
-    const value = prompt('На сколько уроков изменить баланс? (например 8 или -3)');
+    const value = prompt('Change the balance by how many lessons? (e.g. 8 or -3)');
     const delta = parseInt(value);
     if (!delta) return;
     await adjustBalance(studentId, delta);
@@ -103,7 +103,7 @@ window.adjustBalancePrompt = adjustBalancePrompt;
 async function saveRate(studentId) {
     const rate = parseInt(document.getElementById(`rate-${studentId}`).value);
     if (isNaN(rate) || rate < 0) {
-        showError('Укажите корректную ставку');
+        showError('Enter a valid rate');
         return;
     }
     const r = await apiRequest(`/api/students/${studentId}/rate`, {
@@ -111,9 +111,9 @@ async function saveRate(studentId) {
         body: JSON.stringify({ rate })
     });
     if (r.ok) {
-        showSuccess(`Ставка сохранена: ${rate} ₽/урок`);
+        showSuccess(`Rate saved: ₪${rate}/lesson`);
     } else {
-        showError('Не удалось сохранить ставку');
+        showError('Could not save the rate');
     }
 }
 window.saveRate = saveRate;
@@ -126,10 +126,10 @@ async function saveNote(studentId) {
         body: JSON.stringify({ content })
     });
     if (r.ok) {
-        status.textContent = 'Сохранено ✓';
+        status.textContent = 'Saved ✓';
         setTimeout(() => { status.textContent = ''; }, 2000);
     } else {
-        showError('Не удалось сохранить заметку');
+        showError('Could not save the note');
     }
 }
 window.saveNote = saveNote;

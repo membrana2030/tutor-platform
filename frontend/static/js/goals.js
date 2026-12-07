@@ -32,11 +32,11 @@ async function loadStudents() {
             await loadStudentGoals(selectedStudentId);
         } else {
             document.getElementById('goals-container').innerHTML =
-                '<p class="empty-state">У вас пока нет учеников. Поделитесь своим invite-кодом с учениками.</p>';
+                '<p class="empty-state">You have no students yet. Share your invite code with your students.</p>';
         }
     } catch (error) {
         console.error('Failed to load students:', error);
-        showError('Не удалось загрузить учеников');
+        showError('Could not load students');
     }
 }
 
@@ -73,7 +73,7 @@ async function loadStudentGoals(studentId) {
         renderGoals(goals, studentId);
     } catch (error) {
         console.error('Failed to load goals:', error);
-        showError('Не удалось загрузить цели');
+        showError('Could not load goals');
     }
 }
 
@@ -82,13 +82,13 @@ function renderGoals(goals, studentId) {
     const container = document.getElementById('goals-container');
 
     const student = allStudents.find(s => s.id === studentId) ||
-                   { full_name: 'Мои цели' };
+                   { full_name: 'My goals' };
 
     if (goals.length === 0) {
         container.innerHTML = `
             <div class="student-section">
                 <h2>${student.full_name}</h2>
-                <p class="empty-state">Пока нет целей</p>
+                <p class="empty-state">No goals yet</p>
             </div>
         `;
         return;
@@ -96,14 +96,14 @@ function renderGoals(goals, studentId) {
 
     const goalsHtml = goals.map(goal => {
         const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-        const targetDateStr = targetDate ? targetDate.toLocaleDateString('ru-RU', {
+        const targetDateStr = targetDate ? targetDate.toLocaleDateString('en-GB', {
             day: 'numeric',
             month: 'long',
             year: 'numeric'
-        }) : 'Без срока';
+        }) : 'No deadline';
 
         const statusClass = goal.completed ? 'completed' : 'active';
-        const statusText = goal.completed ? 'Выполнено' : 'В процессе';
+        const statusText = goal.completed ? 'Completed' : 'In progress';
 
         return `
             <div class="goal-card ${statusClass}">
@@ -112,14 +112,14 @@ function renderGoals(goals, studentId) {
                     <span class="goal-status status-${statusClass}">${statusText}</span>
                 </div>
                 <p class="goal-description">${goal.description || ''}</p>
-                ${targetDate ? `<p class="goal-deadline">Срок: ${targetDateStr}</p>` : ''}
+                ${targetDate ? `<p class="goal-deadline">Due: ${targetDateStr}</p>` : ''}
                 ${currentUser.role === 'tutor' ? `
                     <div class="goal-actions">
                         ${!goal.completed ? `
-                            <button class="btn btn-sm btn-success" onclick="markGoalComplete(${goal.id})">✓ Выполнено</button>
+                            <button class="btn btn-sm btn-success" onclick="markGoalComplete(${goal.id})">✓ Completed</button>
                         ` : ''}
-                        <button class="btn btn-sm btn-secondary" onclick="editGoal(${goal.id})">Редактировать</button>
-                        <button class="btn btn-sm btn-danger" onclick="deleteGoal(${goal.id})">Удалить</button>
+                        <button class="btn btn-sm btn-secondary" onclick="editGoal(${goal.id})">Edit</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteGoal(${goal.id})">Delete</button>
                     </div>
                 ` : ''}
             </div>
@@ -150,7 +150,7 @@ function setupEventListeners() {
 // Show create goal modal
 function showCreateGoalModal() {
     if (!selectedStudentId) {
-        showError('Выберите ученика');
+        showError('Select a student');
         return;
     }
 
@@ -158,24 +158,24 @@ function showCreateGoalModal() {
     modal.className = 'modal';
     modal.innerHTML = `
         <div class="modal-content">
-            <h2>Создать цель</h2>
+            <h2>Create goal</h2>
             <form id="create-goal-form">
                 <div class="form-group">
-                    <label>Название цели</label>
-                    <input type="text" name="title" required placeholder="Освоить производные">
+                    <label>Goal title</label>
+                    <input type="text" name="title" required placeholder="Master derivatives">
                 </div>
                 <div class="form-group">
-                    <label>Описание</label>
-                    <textarea name="description" rows="4" placeholder="Детальное описание цели"></textarea>
+                    <label>Description</label>
+                    <textarea name="description" rows="4" placeholder="Detailed goal description"></textarea>
                 </div>
                 <div class="form-group">
-                    <label>Целевая дата (необязательно)</label>
+                    <label>Target date (optional)</label>
                     <input type="date" name="target_date">
                 </div>
                 <input type="hidden" name="student_id" value="${selectedStudentId}">
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">Создать</button>
-                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Create</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
                 </div>
             </form>
         </div>
@@ -209,26 +209,26 @@ async function createGoal(formData) {
         if (response.ok) {
             closeModal();
             await loadStudentGoals(selectedStudentId);
-            showSuccess('Цель создана');
+            showSuccess('Goal created');
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка создания цели');
+            showError(error.detail || 'Could not create the goal');
         }
     } catch (error) {
         console.error('Failed to create goal:', error);
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 
 // Mark goal as complete
 async function markGoalComplete(id) {
     const confirmed = await showConfirm(
-        'Отметить эту цель как выполненную?',
-        'Выполнение цели'
+        'Mark this goal as completed?',
+        'Complete goal'
     );
     if (!confirmed) return;
 
-    showLoading('Обновление...');
+    showLoading('Updating...');
 
     try {
         const response = await apiRequest(`/api/goals/${id}/complete`, {
@@ -239,33 +239,33 @@ async function markGoalComplete(id) {
 
         if (response.ok) {
             await loadStudentGoals(selectedStudentId);
-            showSuccess('Цель отмечена как выполненная');
+            showSuccess('Goal marked as completed');
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка обновления цели');
+            showError(error.detail || 'Could not update the goal');
         }
     } catch (error) {
         hideLoading();
         console.error('Failed to mark goal complete:', error);
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 
 // Edit goal
 async function editGoal(id) {
-    await showInfo('Функция редактирования в разработке');
+    await showInfo('Editing is not available yet');
     // TODO: Similar to create modal but with existing data
 }
 
 // Delete goal
 async function deleteGoal(id) {
     const confirmed = await showConfirm(
-        'Вы уверены, что хотите удалить эту цель?',
-        'Удаление цели'
+        'Delete this goal?',
+        'Delete goal'
     );
     if (!confirmed) return;
 
-    showLoading('Удаление...');
+    showLoading('Deleting...');
 
     try {
         const response = await apiRequest(`/api/goals/${id}`, {
@@ -276,15 +276,15 @@ async function deleteGoal(id) {
 
         if (response.ok) {
             await loadStudentGoals(selectedStudentId);
-            showSuccess('Цель удалена');
+            showSuccess('Goal deleted');
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка удаления цели');
+            showError(error.detail || 'Could not delete the goal');
         }
     } catch (error) {
         hideLoading();
         console.error('Failed to delete goal:', error);
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 

@@ -1,35 +1,35 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Вход - Tutor Platform</title>
+    <title>Log in - Tutor Platform</title>
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body class="auth-page">
     <div class="auth-container">
         <div class="auth-card">
-            <h1>📚 Вход</h1>
-            <p class="auth-subtitle">Платформа для онлайн обучения</p>
+            <h1>📚 Log in</h1>
+            <p class="auth-subtitle">A platform for online tutoring</p>
 
             <form id="loginForm">
                 <div class="form-group">
-                    <label for="username">Логин</label>
-                    <input type="text" id="username" name="username" required placeholder="ivan_teacher">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" required placeholder="jane_tutor">
                 </div>
 
                 <div class="form-group">
-                    <label for="password">Пароль</label>
+                    <label for="password">Password</label>
                     <input type="password" id="password" name="password" required placeholder="••••••••">
                 </div>
 
                 <div id="error-message" class="error-message"></div>
 
-                <button type="submit" class="btn btn-primary btn-block">Войти</button>
+                <button type="submit" class="btn btn-primary btn-block">Log in</button>
             </form>
 
             <div class="auth-footer">
-                Нет аккаунта? <a href="/register">Зарегистрироваться</a>
+                Don’t have an account? <a href="/register">Sign up</a>
             </div>
         </div>
     </div>
@@ -68,10 +68,10 @@
                     // Redirect to dashboard
                     window.location.href = '/dashboard';
                 } else {
-                    errorMsg.textContent = data.detail || 'Неверный логин или пароль';
+                    errorMsg.textContent = data.detail || 'Wrong username or password';
                 }
             } catch (error) {
-                errorMsg.textContent = 'Ошибка соединения с сервером';
+                errorMsg.textContent = 'Could not reach the server';
                 console.error(error);
             }
         });

@@ -3,8 +3,8 @@
 Run:  ../venv/bin/python seed.py  (from the backend/ directory)
 
 Test accounts:
-  tutor   / tutor123    (репетитор, invite-код выводится при запуске)
-  student / student123  (ученик, уже привязан к репетитору)
+  tutor   / tutor123    (tutor; the invite code is printed on startup)
+  student / student123  (student, already linked to the tutor)
 """
 from datetime import datetime, timedelta
 
@@ -39,8 +39,8 @@ def main():
     db = database.SessionLocal()
     try:
         print("Seeding test users...")
-        tutor = get_or_create_user(db, "tutor", "tutor123", "Тест Репетитор", "tutor")
-        student = get_or_create_user(db, "student", "student123", "Тест Ученик", "student")
+        tutor = get_or_create_user(db, "tutor", "tutor123", "Test Tutor", "tutor")
+        student = get_or_create_user(db, "student", "student123", "Test Student", "student")
 
         if not crud.are_linked(db, tutor.id, student.id):
             crud.link_student_to_tutor(db, tutor_id=tutor.id, student_id=student.id)
@@ -53,15 +53,15 @@ def main():
         has_lessons = crud.get_tutor_lessons(db, tutor_id=tutor.id)
         if not has_lessons:
             crud.create_lesson(db, schemas.LessonCreate(
-                title="Математика: квадратные уравнения",
-                description="Разбор дискриминанта",
+                title="Math: quadratic equations",
+                description="Working with the discriminant",
                 scheduled_at=datetime.now() + timedelta(days=2, hours=3),
                 duration_minutes=60,
                 student_id=student.id,
             ), tutor_id=tutor.id)
             completed = crud.create_lesson(db, schemas.LessonCreate(
-                title="Математика: вводный урок",
-                description="Знакомство и план занятий",
+                title="Math: intro lesson",
+                description="Getting to know each other and a study plan",
                 scheduled_at=datetime.now() - timedelta(days=5),
                 duration_minutes=60,
                 student_id=student.id,
@@ -71,18 +71,18 @@ def main():
 
         if not crud.get_tutor_homework(db, tutor_id=tutor.id):
             hw = crud.create_homework(db, schemas.HomeworkCreate(
-                title="Решить уравнения №1-10",
-                description="Учебник, стр. 42. Полные решения, не только ответы.",
+                title="Solve equations 1-10",
+                description="Textbook, p. 42. Full solutions, not just answers.",
                 due_date=datetime.now() + timedelta(days=7),
                 student_ids=[student.id],
             ), tutor_id=tutor.id)
-            crud.upsert_submission(db, hw.id, student.id, "Решил 1-8, в 9 и 10 не понял дискриминант.")
+            crud.upsert_submission(db, hw.id, student.id, "Solved 1-8; in 9 and 10 I did not get the discriminant.")
             print("  created sample homework with a submission")
 
         if not crud.get_student_goals(db, student_id=student.id):
             crud.create_goal(db, schemas.GoalCreate(
-                title="Освоить квадратные уравнения",
-                description="Уверенно решать любые квадратные уравнения",
+                title="Master quadratic equations",
+                description="Solve any quadratic equation with confidence",
                 target_date=datetime.now() + timedelta(days=30),
                 student_id=student.id,
             ), tutor_id=tutor.id)

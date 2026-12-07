@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,14 +13,14 @@
                 <h2>📚 Tutor Platform</h2>
             </div>
             <ul class="nav-menu">
-                <li><a href="/dashboard">Главная</a></li>
-                <li><a href="/schedule">Расписание</a></li>
-                <li><a href="/homework">Домашние задания</a></li>
-                <li id="nav-students" style="display: none;"><a href="/students">Ученики</a></li>
-                <li><a href="/goals">Цели</a></li>
-                <li><a href="/chat">Чат</a></li>
-                <li><a href="/analytics">Аналитика</a></li>
-                <li><a href="/profile">Профиль</a></li>
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/schedule">Schedule</a></li>
+                <li><a href="/homework">Homework</a></li>
+                <li id="nav-students" style="display: none;"><a href="/students">Students</a></li>
+                <li><a href="/goals">Goals</a></li>
+                <li><a href="/chat">Chat</a></li>
+                <li><a href="/analytics">Analytics</a></li>
+                <li><a href="/profile">Profile</a></li>
                 <li id="user-info-nav"></li>
             </ul>
         </div>
@@ -35,7 +35,6 @@
     </footer>
 
     <script src="/static/js/auth.js"></script>
-    <script src="/static/js/notifications.js"></script>
     <script src="/static/js/main.js"></script>
     <script>
         // Show user info in navbar if logged in
@@ -48,7 +47,7 @@
                 <div class="user-badge">
                     <div class="avatar">${initials}</div>
                     <span>${user.full_name}</span>
-                    <button class="logout-btn" onclick="logout()">Выйти</button>
+                    <button class="logout-btn" onclick="logout()">Log out</button>
                 </div>
             `;
 

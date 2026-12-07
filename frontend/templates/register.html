@@ -1,25 +1,25 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Регистрация - Tutor Platform</title>
+    <title>Sign up - Tutor Platform</title>
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body class="auth-page">
     <div class="auth-container">
         <div class="auth-card">
-            <h1>📚 Регистрация</h1>
+            <h1>📚 Sign up</h1>
 
             <div class="role-selector">
-                <button class="role-btn active" data-role="tutor">Я репетитор</button>
-                <button class="role-btn" data-role="student">Я ученик</button>
+                <button class="role-btn active" data-role="tutor">I’m a tutor</button>
+                <button class="role-btn" data-role="student">I’m a student</button>
             </div>
 
             <form id="registerForm">
                 <div class="form-group">
-                    <label for="username">Логин</label>
-                    <input type="text" id="username" name="username" required placeholder="ivan_teacher">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" required placeholder="jane_tutor">
                 </div>
 
                 <div class="form-group">
@@ -28,17 +28,17 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="full_name">Полное имя</label>
-                    <input type="text" id="full_name" name="full_name" required placeholder="Иван Иванов">
+                    <label for="full_name">Full name</label>
+                    <input type="text" id="full_name" name="full_name" required placeholder="Jane Smith">
                 </div>
 
                 <div class="form-group">
-                    <label for="password">Пароль</label>
+                    <label for="password">Password</label>
                     <input type="password" id="password" name="password" required placeholder="••••••••">
                 </div>
 
                 <div class="form-group">
-                    <label for="confirm_password">Подтвердите пароль</label>
+                    <label for="confirm_password">Confirm password</label>
                     <input type="password" id="confirm_password" name="confirm_password" required placeholder="••••••••">
                 </div>
 
@@ -47,11 +47,11 @@
                 <div id="error-message" class="error-message"></div>
                 <div id="success-message" class="success-message"></div>
 
-                <button type="submit" class="btn btn-primary btn-block">Зарегистрироваться</button>
+                <button type="submit" class="btn btn-primary btn-block">Sign up</button>
             </form>
 
             <div class="auth-footer">
-                Уже есть аккаунт? <a href="/login">Войти</a>
+                Already have an account? <a href="/login">Log in</a>
             </div>
         </div>
     </div>
@@ -86,7 +86,7 @@
             const confirmPassword = document.getElementById('confirm_password').value;
 
             if (password !== confirmPassword) {
-                errorMsg.textContent = 'Пароли не совпадают';
+                errorMsg.textContent = 'Passwords do not match';
                 return;
             }
 
@@ -110,7 +110,7 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    successMsg.textContent = 'Регистрация успешна! Перенаправление...';
+                    successMsg.textContent = 'Signed up! Redirecting...';
 
                     // Auto-login after registration
                     const loginResponse = await fetch('/api/login', {
@@ -133,18 +133,18 @@
                         // Show invite code for tutors
                         if (loginData.user.role === 'tutor') {
                             await showAlert(
-                                `Ваш код для приглашения учеников:<br><br><strong style="font-size: 1.5rem; color: #667eea;">${loginData.user.invite_code}</strong><br><br>Сохраните его! Вы можете найти его в профиле.`,
-                                'Регистрация успешна!'
+                                `Your student invite code:<br><br><strong style="font-size: 1.5rem; color: #667eea;">${loginData.user.invite_code}</strong><br><br>Save it! You can also find it in your profile.`,
+                                'Signed up!'
                             );
                         }
 
                         window.location.href = '/dashboard';
                     }
                 } else {
-                    errorMsg.textContent = data.detail || 'Ошибка регистрации';
+                    errorMsg.textContent = data.detail || 'Sign-up error';
                 }
             } catch (error) {
-                errorMsg.textContent = 'Ошибка соединения с сервером';
+                errorMsg.textContent = 'Could not reach the server';
                 console.error(error);
             }
         });

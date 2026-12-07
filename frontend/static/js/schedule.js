@@ -22,7 +22,7 @@ async function loadLessons() {
         renderLessons(allLessons);
     } catch (error) {
         console.error('Failed to load lessons:', error);
-        showError('Не удалось загрузить уроки');
+        showError('Could not load lessons');
     }
 }
 
@@ -31,23 +31,23 @@ function renderLessons(lessons) {
     const container = document.getElementById('lessons-list');
 
     if (lessons.length === 0) {
-        container.innerHTML = '<p class="empty-state">Пока нет запланированных уроков</p>';
+        container.innerHTML = '<p class="empty-state">No lessons scheduled yet</p>';
         return;
     }
 
     container.innerHTML = lessons.map(lesson => {
         const date = new Date(lesson.scheduled_at);
-        const dateStr = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-        const timeStr = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        const dateStr = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+        const timeStr = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
         const endTime = new Date(date.getTime() + lesson.duration_minutes * 60000);
-        const endTimeStr = endTime.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        const endTimeStr = endTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
         const statusClass = lesson.status === 'scheduled' ? 'upcoming' : lesson.status;
         const statusText = {
-            completed: 'Проведён',
-            cancelled: 'Отменён',
-            missed: lesson.charged ? 'Пропущен (списан)' : 'Пропущен',
-            scheduled: 'Предстоит'
+            completed: 'Completed',
+            cancelled: 'Cancelled',
+            missed: lesson.charged ? 'Missed (charged)' : 'Missed',
+            scheduled: 'Upcoming'
         }[lesson.status] || lesson.status;
 
         return `
@@ -55,28 +55,28 @@ function renderLessons(lessons) {
                 <div class="lesson-time">
                     <span class="date">${dateStr}</span>
                     <span class="time">${timeStr} - ${endTimeStr}</span>
-                    ${lesson.is_recurring ? '<span style="background: #10b981; color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem; font-size: 0.75rem; margin-left: 0.5rem;">🔁 Повтор</span>' : ''}
+                    ${lesson.is_recurring ? '<span style="background: #10b981; color: white; padding: 0.25rem 0.5rem; border-radius: 0.25rem; font-size: 0.75rem; margin-left: 0.5rem;">🔁 Recurring</span>' : ''}
                 </div>
                 <div class="lesson-info">
                     <h3>${lesson.title}</h3>
                     <p>${lesson.description || ''}</p>
                     ${currentUser.role === 'tutor' ?
-                        `<p class="student-name">Ученик: ${lesson.student?.full_name || 'N/A'}</p>` :
-                        `<p class="student-name">Репетитор: ${lesson.tutor?.full_name || 'N/A'}</p>`
+                        `<p class="student-name">Student: ${lesson.student?.full_name || 'N/A'}</p>` :
+                        `<p class="student-name">Tutor: ${lesson.tutor?.full_name || 'N/A'}</p>`
                     }
                     <span class="lesson-status status-${lesson.status}">${statusText}</span>
                 </div>
                 <div class="lesson-actions">
                     ${currentUser.role === 'tutor' ? `
                         ${lesson.status === 'scheduled' ? `
-                            <button class="btn btn-sm btn-primary" onclick="completeLesson(${lesson.id})">✓ Проведён</button>
-                            <button class="btn btn-sm btn-secondary" onclick="missLesson(${lesson.id})">Пропущен</button>
-                            <button class="btn btn-sm btn-danger" onclick="cancelLesson(${lesson.id})">Отменить</button>
+                            <button class="btn btn-sm btn-primary" onclick="completeLesson(${lesson.id})">✓ Completed</button>
+                            <button class="btn btn-sm btn-secondary" onclick="missLesson(${lesson.id})">Missed</button>
+                            <button class="btn btn-sm btn-danger" onclick="cancelLesson(${lesson.id})">Cancel</button>
                             ${lesson.is_recurring ? `
-                                <button class="btn btn-sm btn-danger" onclick="cancelRecurringLessons('${lesson.recurring_group_id}')">Отменить всю серию</button>
+                                <button class="btn btn-sm btn-danger" onclick="cancelRecurringLessons('${lesson.recurring_group_id}')">Cancel the whole series</button>
                             ` : ''}
                         ` : `
-                            <button class="btn btn-sm btn-danger" onclick="deleteLesson(${lesson.id})" title="Удалить запись насовсем">🗑 Удалить</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteLesson(${lesson.id})" title="Delete permanently">🗑 Delete</button>
                         `}
                     ` : ''}
                 </div>
@@ -119,20 +119,20 @@ function filterLessons(filter) {
 
     let filtered = allLessons;
 
-    if (filter === 'Сегодня') {
+    if (filter === 'Today') {
         filtered = allLessons.filter(l => {
             const lessonDate = new Date(l.scheduled_at);
             return lessonDate >= today && lessonDate < new Date(today.getTime() + 24 * 60 * 60 * 1000);
         });
         renderLessons(filtered);
-    } else if (filter === 'Неделя') {
+    } else if (filter === 'Week') {
         // Show calendar week view
         renderCalendarView(allLessons, 'week');
-    } else if (filter === 'Месяц') {
+    } else if (filter === 'Month') {
         // Show calendar month view
         renderCalendarView(allLessons, 'month');
     } else {
-        // "Все" - show list view
+        // "All" - show list view
         renderLessons(filtered);
     }
 }
@@ -143,44 +143,44 @@ function showCreateLessonModal() {
     modal.className = 'modal';
     modal.innerHTML = `
         <div class="modal-content">
-            <h2>Создать урок</h2>
+            <h2>Create lesson</h2>
             <form id="create-lesson-form">
                 <div class="form-group">
-                    <label>Название</label>
+                    <label>Title</label>
                     <input type="text" name="title" required>
                 </div>
                 <div class="form-group">
-                    <label>Описание</label>
+                    <label>Description</label>
                     <textarea name="description"></textarea>
                 </div>
                 <div class="form-group">
-                    <label>Ученик</label>
+                    <label>Student</label>
                     <select name="student_id" required id="student-select">
-                        <option value="">Загрузка...</option>
+                        <option value="">Loading...</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Дата и время</label>
+                    <label>Date and time</label>
                     <input type="datetime-local" name="scheduled_at" required>
                 </div>
                 <div class="form-group">
-                    <label>Длительность (минут)</label>
+                    <label>Duration (minutes)</label>
                     <input type="number" name="duration_minutes" value="60" required>
                 </div>
                 <div class="form-group">
                     <label style="display: flex; align-items: center; gap: 0.5rem;">
                         <input type="checkbox" name="is_recurring" id="is-recurring-checkbox">
-                        Повторяющееся расписание (каждую неделю)
+                        Repeat weekly
                     </label>
                 </div>
                 <div class="form-group" id="recurring-options" style="display: none;">
-                    <label>Создать на сколько недель вперёд?</label>
+                    <label>How many weeks ahead?</label>
                     <input type="number" name="weeks_ahead" value="12" min="1" max="52">
-                    <small style="color: #6b7280;">Будут созданы уроки на выбранное количество недель</small>
+                    <small style="color: #6b7280;">Lessons will be created for the chosen number of weeks</small>
                 </div>
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">Создать</button>
-                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Create</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
                 </div>
             </form>
         </div>
@@ -215,7 +215,7 @@ async function loadStudentsForSelect() {
         ).join('');
 
         if (data.students.length === 0) {
-            select.innerHTML = '<option value="">Нет учеников</option>';
+            select.innerHTML = '<option value="">No students</option>';
         }
     } catch (error) {
         console.error('Failed to load students:', error);
@@ -247,17 +247,17 @@ async function createLesson(formData) {
             closeModal();
             await loadLessons();
             if (isRecurring) {
-                showSuccess(`Создано ${weeksAhead} уроков на ${weeksAhead} недель`);
+                showSuccess(`Created ${weeksAhead} lessons for ${weeksAhead} weeks`);
             } else {
-                showSuccess('Урок создан');
+                showSuccess('Lesson created');
             }
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка создания урока');
+            showError(error.detail || 'Could not create the lesson');
         }
     } catch (error) {
         console.error('Failed to create lesson:', error);
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 
@@ -271,7 +271,7 @@ function closeModal() {
 
 // Mark lesson as completed (uses up one prepaid lesson)
 async function completeLesson(id) {
-    const confirmed = await showConfirm('Отметить урок как проведённый? С баланса ученика спишется 1 оплаченный урок.', 'Завершение урока');
+    const confirmed = await showConfirm('Mark the lesson as completed? One prepaid lesson will be deducted from the student’s balance.', 'Complete lesson');
     if (!confirmed) return;
 
     try {
@@ -279,24 +279,24 @@ async function completeLesson(id) {
         if (response.ok) {
             const data = await response.json();
             await loadLessons();
-            showSuccess(`Урок завершён. Остаток оплаченных уроков: ${data.balance}`);
+            showSuccess(`Lesson completed. Prepaid lessons left: ${data.balance}`);
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка завершения урока');
+            showError(error.detail || 'Could not complete the lesson');
         }
     } catch (error) {
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 window.completeLesson = completeLesson;
 
 // Mark lesson as missed by the student (optionally charge it)
 async function missLesson(id) {
-    const confirmed = await showConfirm('Отметить урок как пропущенный учеником?', 'Пропуск урока');
+    const confirmed = await showConfirm('Mark the lesson as missed by the student?', 'Missed lesson');
     if (!confirmed) return;
     const charge = await showConfirm(
-        'Списать этот урок с баланса ученика? (обычно — да, если пропуск без предупреждения)',
-        'Списание урока'
+        'Deduct this lesson from the student’s balance? (usually yes if they missed it without notice)',
+        'Charge lesson'
     );
 
     try {
@@ -305,14 +305,14 @@ async function missLesson(id) {
             const data = await response.json();
             await loadLessons();
             showSuccess(charge
-                ? `Пропуск отмечен, урок списан. Остаток: ${data.balance}`
-                : 'Пропуск отмечен, урок не списан');
+                ? `Marked as missed and charged. Lessons left: ${data.balance}`
+                : 'Marked as missed, not charged');
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка');
+            showError(error.detail || 'Error');
         }
     } catch (error) {
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 window.missLesson = missLesson;
@@ -320,8 +320,8 @@ window.missLesson = missLesson;
 // Permanently delete a lesson record
 async function deleteLesson(id) {
     const confirmed = await showConfirm(
-        'Удалить запись об уроке насовсем? Это действие нельзя отменить.',
-        'Удаление урока'
+        'Delete this lesson permanently? This cannot be undone.',
+        'Delete lesson'
     );
     if (!confirmed) return;
 
@@ -329,13 +329,13 @@ async function deleteLesson(id) {
         const response = await apiRequest(`/api/lessons/${id}?hard=true`, { method: 'DELETE' });
         if (response.ok) {
             await loadLessons();
-            showSuccess('Урок удалён');
+            showSuccess('Lesson deleted');
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка удаления');
+            showError(error.detail || 'Delete error');
         }
     } catch (error) {
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 window.deleteLesson = deleteLesson;
@@ -345,7 +345,7 @@ async function exportIcal() {
     try {
         const response = await fetch(`/api/schedule.ics?token=${getToken()}`);
         if (!response.ok) {
-            showError('Не удалось экспортировать расписание');
+            showError('Could not export the schedule');
             return;
         }
         const blob = await response.blob();
@@ -355,18 +355,18 @@ async function exportIcal() {
         a.download = 'schedule.ics';
         a.click();
         URL.revokeObjectURL(url);
-        showSuccess('Файл скачан — откройте его в Google/Apple календаре');
+        showSuccess('File downloaded: open it in Google or Apple Calendar');
     } catch (error) {
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 
 // Cancel lesson
 async function cancelLesson(id) {
-    const confirmed = await showConfirm('Вы уверены, что хотите отменить этот урок?', 'Отмена урока');
+    const confirmed = await showConfirm('Cancel this lesson?', 'Cancel lesson');
     if (!confirmed) return;
 
-    showLoading('Отмена урока...');
+    showLoading('Cancelling the lesson...');
 
     try {
         const response = await apiRequest(`/api/lessons/${id}`, {
@@ -377,27 +377,27 @@ async function cancelLesson(id) {
 
         if (response.ok) {
             await loadLessons();
-            showSuccess('Урок отменён');
+            showSuccess('Lesson cancelled');
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка отмены урока');
+            showError(error.detail || 'Could not cancel the lesson');
         }
     } catch (error) {
         hideLoading();
         console.error('Failed to cancel lesson:', error);
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 
 // Cancel all recurring lessons
 async function cancelRecurringLessons(recurringGroupId) {
     const confirmed = await showConfirm(
-        'Вы уверены, что хотите отменить ВСЕ будущие уроки из этой серии?',
-        'Отмена повторяющихся уроков'
+        'Cancel ALL future lessons in this series?',
+        'Cancel recurring lessons'
     );
     if (!confirmed) return;
 
-    showLoading('Отмена уроков...');
+    showLoading('Cancelling lessons...');
 
     try {
         const response = await apiRequest(`/api/lessons/recurring/${recurringGroupId}`, {
@@ -408,15 +408,15 @@ async function cancelRecurringLessons(recurringGroupId) {
 
         if (response.ok) {
             await loadLessons();
-            showSuccess('Все повторяющиеся уроки отменены');
+            showSuccess('All recurring lessons cancelled');
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка отмены уроков');
+            showError(error.detail || 'Could not cancel the lessons');
         }
     } catch (error) {
         hideLoading();
         console.error('Failed to cancel recurring lessons:', error);
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 
@@ -425,7 +425,7 @@ window.cancelRecurringLessons = cancelRecurringLessons;
 
 // Edit lesson
 async function editLesson(id) {
-    await showInfo('Функция редактирования в разработке');
+    await showInfo('Editing is not available yet');
     // TODO: Similar to create modal but with existing data
 }
 

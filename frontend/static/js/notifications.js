@@ -1,7 +1,7 @@
 // Custom notification system
 
 // Show alert modal
-function showAlert(message, title = 'Уведомление') {
+function showAlert(message, title = 'Notice') {
     return new Promise((resolve) => {
         const modal = document.createElement('div');
         modal.className = 'modal notification-modal';
@@ -31,7 +31,7 @@ function showAlert(message, title = 'Уведомление') {
 }
 
 // Show confirm modal
-function showConfirm(message, title = 'Подтверждение') {
+function showConfirm(message, title = 'Confirm') {
     return new Promise((resolve) => {
         const modal = document.createElement('div');
         modal.className = 'modal notification-modal';
@@ -45,8 +45,8 @@ function showConfirm(message, title = 'Подтверждение') {
                     <p>${message}</p>
                 </div>
                 <div class="notification-footer">
-                    <button class="btn btn-secondary" onclick="closeNotification(false)">Отмена</button>
-                    <button class="btn btn-primary" onclick="closeNotification(true)">Подтвердить</button>
+                    <button class="btn btn-secondary" onclick="closeNotification(false)">Cancel</button>
+                    <button class="btn btn-primary" onclick="closeNotification(true)">Confirm</button>
                 </div>
             </div>
         `;
@@ -106,7 +106,7 @@ function showToast(message, type = 'info') {
 }
 
 // Input prompt modal
-function showPrompt(message, defaultValue = '', title = 'Ввод') {
+function showPrompt(message, defaultValue = '', title = 'Input') {
     return new Promise((resolve) => {
         const modal = document.createElement('div');
         modal.className = 'modal notification-modal';
@@ -121,7 +121,7 @@ function showPrompt(message, defaultValue = '', title = 'Ввод') {
                     <input type="text" id="prompt-input" value="${defaultValue}" class="form-control" style="margin-top: 1rem;">
                 </div>
                 <div class="notification-footer">
-                    <button class="btn btn-secondary" onclick="closePromptNotification(null)">Отмена</button>
+                    <button class="btn btn-secondary" onclick="closePromptNotification(null)">Cancel</button>
                     <button class="btn btn-primary" onclick="closePromptNotification(document.getElementById('prompt-input').value)">OK</button>
                 </div>
             </div>
@@ -154,7 +154,7 @@ function showPrompt(message, defaultValue = '', title = 'Ввод') {
 // Loading modal
 let loadingModal = null;
 
-function showLoading(message = 'Загрузка...') {
+function showLoading(message = 'Loading...') {
     if (loadingModal) return; // Already showing
 
     loadingModal = document.createElement('div');

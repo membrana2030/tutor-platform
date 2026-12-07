@@ -860,7 +860,7 @@ def export_schedule_ics(
         "VERSION:2.0",
         "PRODID:-//Tutor Platform//RU",
         "CALSCALE:GREGORIAN",
-        "X-WR-CALNAME:Уроки — Tutor Platform",
+        "X-WR-CALNAME:Lessons — Tutor Platform",
     ]
     for lesson in lessons:
         if lesson.status == "cancelled":

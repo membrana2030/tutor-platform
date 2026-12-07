@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 
-{% block title %}Домашние задания - Tutor Platform{% endblock %}
+{% block title %}Homework - Tutor Platform{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="page-header">
-        <h1>📝 Домашние задания</h1>
-        <button class="btn btn-primary" id="create-homework-btn">+ Создать задание</button>
+        <h1>📝 Homework</h1>
+        <button class="btn btn-primary" id="create-homework-btn">+ Create assignment</button>
     </div>
 
     <div class="homework-tabs">
-        <button class="tab-btn active">Все</button>
-        <button class="tab-btn">Активные</button>
-        <button class="tab-btn">Просроченные</button>
+        <button class="tab-btn active">All</button>
+        <button class="tab-btn">Active</button>
+        <button class="tab-btn">Overdue</button>
     </div>
 
     <div class="homework-list" id="homework-list">
-        <p class="empty-state">Загрузка...</p>
+        <p class="empty-state">Loading...</p>
     </div>
 </div>
 

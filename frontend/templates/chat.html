@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 
-{% block title %}Чат - Tutor Platform{% endblock %}
+{% block title %}Chat - Tutor Platform{% endblock %}
 
 {% block content %}
 <div class="container chat-container">
     <div class="page-header">
-        <h1>💬 Чат</h1>
+        <h1>💬 Chat</h1>
     </div>
 
     <div class="chat-layout">
         <div class="chat-sidebar">
-            <h3>Контакты</h3>
+            <h3>Contacts</h3>
             <div class="contacts-list">
-                <p class="empty-state">Загрузка...</p>
+                <p class="empty-state">Loading...</p>
             </div>
         </div>
 
@@ -20,19 +20,19 @@
             <div class="chat-header">
                 <div class="chat-user-info">
                     <div class="contact-avatar">?</div>
-                    <h3>Выберите контакт</h3>
+                    <h3>Select a contact</h3>
                 </div>
             </div>
 
             <div class="chat-messages" id="chatMessages">
-                <p class="empty-state">Загрузка...</p>
+                <p class="empty-state">Loading...</p>
             </div>
 
             <div class="chat-input-container">
-                <button class="btn btn-secondary board-btn" title="Открыть общую доску (одна на всё время)">🖍️ Доска</button>
-                <button class="btn btn-secondary new-board-btn" title="Создать новую доску вместо текущей">🔄</button>
-                <input type="text" id="messageInput" placeholder="Введите сообщение..." class="chat-input">
-                <button class="btn btn-primary send-btn">Отправить</button>
+                <button class="btn btn-secondary board-btn" title="Open the shared whiteboard (one per pair, kept forever)">🖍️ Whiteboard</button>
+                <button class="btn btn-secondary new-board-btn" title="Replace the whiteboard with a new one">🔄</button>
+                <input type="text" id="messageInput" placeholder="Type a message..." class="chat-input">
+                <button class="btn btn-primary send-btn">Send</button>
             </div>
         </div>
     </div>

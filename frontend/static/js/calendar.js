@@ -34,9 +34,9 @@ function renderWeekCalendar() {
 
     const weekHtml = `
         <div class="calendar-header">
-            <button class="btn btn-sm" onclick="previousWeek()">← Предыдущая</button>
+            <button class="btn btn-sm" onclick="previousWeek()">← Previous</button>
             <h3>${formatWeekRange(days[0], days[6])}</h3>
-            <button class="btn btn-sm" onclick="nextWeek()">Следующая →</button>
+            <button class="btn btn-sm" onclick="nextWeek()">Next →</button>
         </div>
         <div class="calendar-grid week-grid">
             ${days.map(day => renderDayCard(day)).join('')}
@@ -66,22 +66,22 @@ function renderMonthCalendar() {
         currentDay.setDate(currentDay.getDate() + 1);
     }
 
-    const monthName = firstDay.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+    const monthName = firstDay.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
     const monthHtml = `
         <div class="calendar-header">
-            <button class="btn btn-sm" onclick="previousMonth()">← Предыдущий</button>
+            <button class="btn btn-sm" onclick="previousMonth()">← Previous</button>
             <h3>${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</h3>
-            <button class="btn btn-sm" onclick="nextMonth()">Следующий →</button>
+            <button class="btn btn-sm" onclick="nextMonth()">Next →</button>
         </div>
         <div class="calendar-weekdays">
-            <div>Пн</div>
-            <div>Вт</div>
-            <div>Ср</div>
-            <div>Чт</div>
-            <div>Пт</div>
-            <div>Сб</div>
-            <div>Вс</div>
+            <div>Mon</div>
+            <div>Tue</div>
+            <div>Wed</div>
+            <div>Thu</div>
+            <div>Fri</div>
+            <div>Sat</div>
+            <div>Sun</div>
         </div>
         <div class="calendar-grid month-grid">
             ${days.map(day => renderMonthDayCard(day, month)).join('')}
@@ -95,9 +95,9 @@ function renderMonthCalendar() {
 function renderDayCard(day) {
     const dayLessons = getLessonsForDay(day);
     const isToday = isSameDay(day, new Date());
-    const dayName = day.toLocaleDateString('ru-RU', { weekday: 'short' });
+    const dayName = day.toLocaleDateString('en-GB', { weekday: 'short' });
     const dayNumber = day.getDate();
-    const monthName = day.toLocaleDateString('ru-RU', { month: 'short' });
+    const monthName = day.toLocaleDateString('en-GB', { month: 'short' });
 
     return `
         <div class="calendar-day-card ${isToday ? 'today' : ''}" onclick="showDayDetails('${day.toISOString()}')">
@@ -108,15 +108,15 @@ function renderDayCard(day) {
             <div class="day-lessons-count">
                 ${dayLessons.length > 0 ? `
                     <span class="lessons-badge">${dayLessons.length} ${pluralizeLessons(dayLessons.length)}</span>
-                ` : '<span class="no-lessons">Нет уроков</span>'}
+                ` : '<span class="no-lessons">No lessons</span>'}
             </div>
             <div class="day-lessons-preview">
                 ${dayLessons.slice(0, 3).map(lesson => `
                     <div class="lesson-preview">
-                        ${new Date(lesson.scheduled_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} - ${lesson.title}
+                        ${new Date(lesson.scheduled_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} - ${lesson.title}
                     </div>
                 `).join('')}
-                ${dayLessons.length > 3 ? `<div class="more-lessons">+${dayLessons.length - 3} ещё</div>` : ''}
+                ${dayLessons.length > 3 ? `<div class="more-lessons">+${dayLessons.length - 3} more</div>` : ''}
             </div>
         </div>
     `;
@@ -146,11 +146,11 @@ window.showDayDetails = function(dateStr) {
     const dayLessons = getLessonsForDay(date);
 
     if (dayLessons.length === 0) {
-        showInfo('В этот день нет запланированных уроков');
+        showInfo('No lessons scheduled on this day');
         return;
     }
 
-    const dateFormatted = date.toLocaleDateString('ru-RU', {
+    const dateFormatted = date.toLocaleDateString('en-GB', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -163,7 +163,7 @@ window.showDayDetails = function(dateStr) {
         <div class="modal-overlay" onclick="closeModal()"></div>
         <div class="modal-content" style="max-width: 700px;">
             <div class="notification-header">
-                <h3>Уроки на ${dateFormatted}</h3>
+                <h3>Lessons on ${dateFormatted}</h3>
             </div>
             <div class="notification-body">
                 <div class="day-lessons-full">
@@ -171,7 +171,7 @@ window.showDayDetails = function(dateStr) {
                 </div>
             </div>
             <div class="notification-footer">
-                <button class="btn btn-primary" onclick="closeModal()">Закрыть</button>
+                <button class="btn btn-primary" onclick="closeModal()">Close</button>
             </div>
         </div>
     `;
@@ -187,9 +187,9 @@ window.showDayDetails = function(dateStr) {
 // Render lesson card for modal
 function renderLessonCard(lesson) {
     const date = new Date(lesson.scheduled_at);
-    const timeStr = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const timeStr = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const endTime = new Date(date.getTime() + lesson.duration_minutes * 60000);
-    const endTimeStr = endTime.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const endTimeStr = endTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
     const statusClass = lesson.status === 'completed' ? 'completed' :
                         lesson.status === 'cancelled' ? 'cancelled' : 'upcoming';
@@ -200,11 +200,11 @@ function renderLessonCard(lesson) {
             <div class="lesson-info-compact">
                 <h4>${lesson.title}</h4>
                 <p>${lesson.description || ''}</p>
-                ${lesson.student ? `<small>Ученик: ${lesson.student.full_name}</small>` : ''}
+                ${lesson.student ? `<small>Student: ${lesson.student.full_name}</small>` : ''}
             </div>
             ${lesson.status === 'scheduled' ? `
                 <div class="lesson-actions-compact">
-                    <button class="btn btn-sm" onclick="startLesson(${lesson.id}); closeModal();">Начать</button>
+                    <button class="btn btn-sm" onclick="startLesson(${lesson.id}); closeModal();">Start</button>
                 </div>
             ` : ''}
         </div>
@@ -233,15 +233,13 @@ function getStartOfWeek(date) {
 }
 
 function formatWeekRange(start, end) {
-    const startStr = start.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-    const endStr = end.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+    const startStr = start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const endStr = end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     return `${startStr} — ${endStr}`;
 }
 
 function pluralizeLessons(count) {
-    if (count % 10 === 1 && count % 100 !== 11) return 'урок';
-    if ([2, 3, 4].includes(count % 10) && ![12, 13, 14].includes(count % 100)) return 'урока';
-    return 'уроков';
+    return count === 1 ? 'lesson' : 'lessons';
 }
 
 // Navigation functions

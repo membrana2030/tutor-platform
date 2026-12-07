@@ -1,38 +1,38 @@
 {% extends "base.html" %}
 
-{% block title %}Аналитика - Tutor Platform{% endblock %}
+{% block title %}Analytics - Tutor Platform{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="page-header">
-        <h1>📊 Аналитика</h1>
+        <h1>📊 Analytics</h1>
     </div>
 
     <div class="dashboard-grid" id="stat-tiles"></div>
 
     <div class="dashboard-card" style="margin-top: 1.5rem;">
-        <h3>Уроки по неделям</h3>
+        <h3>Lessons by week</h3>
         <div style="position: relative; height: 260px;">
             <canvas id="lessons-chart"></canvas>
         </div>
     </div>
 
     <div class="dashboard-card" id="earnings-chart-card" style="margin-top: 1.5rem; display: none;">
-        <h3>Заработок по неделям, ₽</h3>
+        <h3>Earnings by week, ₪</h3>
         <div style="position: relative; height: 260px;">
             <canvas id="earnings-chart"></canvas>
         </div>
     </div>
 
     <div class="dashboard-card" id="students-chart-card" style="margin-top: 1.5rem; display: none;">
-        <h3>Сдача домашних заданий по ученикам, %</h3>
+        <h3>Homework submitted by student, %</h3>
         <div style="position: relative;">
             <canvas id="students-chart"></canvas>
         </div>
     </div>
 
     <details style="margin-top: 1rem;">
-        <summary style="cursor: pointer;">Данные таблицей</summary>
+        <summary style="cursor: pointer;">Data table</summary>
         <div id="data-table" style="overflow-x: auto; margin-top: 0.5rem;"></div>
     </details>
 </div>

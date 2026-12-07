@@ -90,11 +90,11 @@ async function loadContacts() {
             selectContact(contacts[0]);
         } else {
             document.querySelector('.chat-main').innerHTML =
-                '<p class="empty-state">Нет контактов для чата</p>';
+                '<p class="empty-state">No chat contacts yet</p>';
         }
     } catch (error) {
         console.error('Failed to load contacts:', error);
-        showError('Не удалось загрузить контакты');
+        showError('Could not load contacts');
     }
 }
 
@@ -114,7 +114,7 @@ function renderContacts() {
     const container = document.querySelector('.contacts-list');
 
     if (contacts.length === 0) {
-        container.innerHTML = '<p class="empty-state">Нет контактов</p>';
+        container.innerHTML = '<p class="empty-state">No contacts</p>';
         return;
     }
 
@@ -191,7 +191,7 @@ function renderMessages() {
     const container = document.getElementById('chatMessages');
 
     if (messages.length === 0) {
-        container.innerHTML = '<p class="empty-state">Начните диалог</p>';
+        container.innerHTML = '<p class="empty-state">Start the conversation</p>';
         return;
     }
 
@@ -200,7 +200,7 @@ function renderMessages() {
 
     container.innerHTML = sortedMessages.map(msg => {
         const isSent = msg.sender_id === currentUser.id;
-        const time = new Date(msg.created_at).toLocaleTimeString('ru-RU', {
+        const time = new Date(msg.created_at).toLocaleTimeString('en-GB', {
             hour: '2-digit',
             minute: '2-digit'
         });
@@ -245,14 +245,14 @@ function setupEventListeners() {
 // forceNew = true replaces it with a fresh board.
 async function openBoard(forceNew) {
     if (!selectedContact) {
-        showError('Выберите контакт');
+        showError('Select a contact');
         return;
     }
 
     if (forceNew) {
         const confirmed = await showConfirm(
-            'Создать новую доску? Старая останется по своей ссылке, но кнопка «Доска» будет открывать новую.',
-            'Новая доска'
+            'Create a new whiteboard? The old one stays at its link, but the Whiteboard button will open the new one.',
+            'New whiteboard'
         );
         if (!confirmed) return;
     }
@@ -264,7 +264,7 @@ async function openBoard(forceNew) {
         );
         if (!response.ok) {
             const error = await response.json();
-            showError(error.detail || 'Не удалось открыть доску');
+            showError(error.detail || 'Could not open the whiteboard');
             return;
         }
         const data = await response.json();
@@ -272,19 +272,19 @@ async function openBoard(forceNew) {
         // Announce in chat when the board is (re)created so the contact gets the link
         if (data.created) {
             const input = document.getElementById('messageInput');
-            input.value = `${forceNew ? 'Новая наша' : 'Наша'} общая доска: ${data.link}`;
+            input.value = `${forceNew ? 'Our new' : 'Our'} shared whiteboard: ${data.link}`;
             sendMessage();
         }
         window.open(data.link, '_blank');
     } catch (error) {
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 
 // Send message
 async function sendMessage() {
     if (!selectedContact) {
-        showError('Выберите контакт');
+        showError('Select a contact');
         return;
     }
 
@@ -318,11 +318,11 @@ async function sendMessage() {
             await loadMessages(selectedContact.id);
         } else {
             const error = await response.json();
-            showError(error.detail || 'Ошибка отправки сообщения');
+            showError(error.detail || 'Could not send the message');
         }
     } catch (error) {
         console.error('Failed to send message:', error);
-        showError('Ошибка соединения');
+        showError('Connection error');
     }
 }
 

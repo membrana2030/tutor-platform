@@ -12,7 +12,7 @@ async function initAnalytics() {
         const response = await apiRequest('/api/stats');
         stats = await response.json();
     } catch (error) {
-        showError('Не удалось загрузить статистику');
+        showError('Could not load statistics');
         return;
     }
 
@@ -41,18 +41,18 @@ function tile(title, value, hint) {
 
 function renderTiles(s) {
     const tiles = [];
-    tiles.push(tile('Проведено уроков', s.lessons_completed));
-    tiles.push(tile('Запланировано', s.lessons_scheduled));
+    tiles.push(tile('Lessons taught', s.lessons_completed));
+    tiles.push(tile('Scheduled', s.lessons_scheduled));
 
     if (s.role === 'tutor') {
         const assigned = s.students.reduce((a, st) => a + st.homework_assigned, 0);
         const submitted = s.students.reduce((a, st) => a + st.homework_submitted, 0);
-        tiles.push(tile('Домашки сданы', `${submitted}/${assigned}`, 'по всем ученикам'));
-        tiles.push(tile('Заработано за 30 дней', `${s.earnings_30d.toLocaleString('ru-RU')} ₽`,
-            `всего: ${s.earnings_total.toLocaleString('ru-RU')} ₽${s.lessons_missed ? ` · пропусков: ${s.lessons_missed}` : ''}`));
+        tiles.push(tile('Homework submitted', `${submitted}/${assigned}`, 'across all students'));
+        tiles.push(tile('Earned in 30 days', `₪${s.earnings_30d.toLocaleString('en-US')}`,
+            `total: ₪${s.earnings_total.toLocaleString('en-US')}${s.lessons_missed ? ` · missed: ${s.lessons_missed}` : ''}`));
     } else {
-        tiles.push(tile('Домашки сданы', `${s.homework_submitted}/${s.homework_assigned}`));
-        tiles.push(tile('Цели выполнены', `${s.goals_completed}/${s.goals_total}`));
+        tiles.push(tile('Homework submitted', `${s.homework_submitted}/${s.homework_assigned}`));
+        tiles.push(tile('Goals completed', `${s.goals_completed}/${s.goals_total}`));
     }
 
     document.getElementById('stat-tiles').innerHTML = tiles.join('');
@@ -91,7 +91,7 @@ function renderLessonsChart(weeks) {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: ctx => ` ${ctx.parsed.y} ур.`
+                        label: ctx => ` ${ctx.parsed.y} lessons`
                     }
                 }
             },
@@ -121,7 +121,7 @@ function renderEarningsChart(weeks) {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: ctx => ` ${ctx.parsed.y.toLocaleString('ru-RU')} ₽`
+                        label: ctx => ` ₪${ctx.parsed.y.toLocaleString('en-US')}`
                     }
                 }
             },
@@ -159,7 +159,7 @@ function renderStudentsChart(students) {
                     callbacks: {
                         label: ctx => {
                             const s = students[ctx.dataIndex];
-                            return ` ${ctx.parsed.x}% (${s.homework_submitted} из ${s.homework_assigned})`;
+                            return ` ${ctx.parsed.x}% (${s.homework_submitted} of ${s.homework_assigned})`;
                         }
                     }
                 }
@@ -175,8 +175,8 @@ function renderStudentsChart(students) {
 function renderTable(s) {
     let html = `
         <table style="width: 100%; border-collapse: collapse;">
-            <tr><th style="text-align: left; padding: 4px;">Неделя</th>
-                <th style="text-align: right; padding: 4px;">Уроков</th></tr>
+            <tr><th style="text-align: left; padding: 4px;">Week</th>
+                <th style="text-align: right; padding: 4px;">Lessons</th></tr>
             ${s.lessons_by_week.map(w =>
                 `<tr><td style="padding: 4px;">${w.week}</td>
                      <td style="text-align: right; padding: 4px;">${w.lessons}</td></tr>`
@@ -187,12 +187,12 @@ function renderTable(s) {
         html += `
             <table style="width: 100%; border-collapse: collapse; margin-top: 1rem;">
                 <tr>
-                    <th style="text-align: left; padding: 4px;">Ученик</th>
-                    <th style="text-align: right; padding: 4px;">Домашки</th>
-                    <th style="text-align: right; padding: 4px;">Цели</th>
-                    <th style="text-align: right; padding: 4px;">Баланс</th>
-                    <th style="text-align: right; padding: 4px;">Ставка</th>
-                    <th style="text-align: right; padding: 4px;">Заработано</th>
+                    <th style="text-align: left; padding: 4px;">Student</th>
+                    <th style="text-align: right; padding: 4px;">Homework</th>
+                    <th style="text-align: right; padding: 4px;">Goals</th>
+                    <th style="text-align: right; padding: 4px;">Balance</th>
+                    <th style="text-align: right; padding: 4px;">Rate</th>
+                    <th style="text-align: right; padding: 4px;">Earned</th>
                 </tr>
                 ${s.students.map(st => `
                     <tr>
@@ -200,8 +200,8 @@ function renderTable(s) {
                         <td style="text-align: right; padding: 4px;">${st.homework_submitted}/${st.homework_assigned}</td>
                         <td style="text-align: right; padding: 4px;">${st.goals_completed}/${st.goals_total}</td>
                         <td style="text-align: right; padding: 4px;">${st.balance}</td>
-                        <td style="text-align: right; padding: 4px;">${st.rate} ₽</td>
-                        <td style="text-align: right; padding: 4px;">${st.earned.toLocaleString('ru-RU')} ₽</td>
+                        <td style="text-align: right; padding: 4px;">₪${st.rate}</td>
+                        <td style="text-align: right; padding: 4px;">₪${st.earned.toLocaleString('en-US')}</td>
                     </tr>
                 `).join('')}
             </table>

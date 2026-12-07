@@ -1,27 +1,27 @@
 {% extends "base.html" %}
 
-{% block title %}Расписание - Tutor Platform{% endblock %}
+{% block title %}Schedule - Tutor Platform{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="page-header">
-        <h1>📅 Расписание уроков</h1>
+        <h1>📅 Lesson schedule</h1>
         <div style="display: flex; gap: 0.5rem;">
-            <button class="btn btn-secondary" id="export-ical-btn" title="Скачать .ics для Google/Apple календаря">📆 В календарь</button>
-            <button class="btn btn-primary" id="add-lesson-btn">+ Добавить урок</button>
+            <button class="btn btn-secondary" id="export-ical-btn" title="Download .ics for Google/Apple Calendar">📆 Add to calendar</button>
+            <button class="btn btn-primary" id="add-lesson-btn">+ Add lesson</button>
         </div>
     </div>
 
     <div class="schedule-container">
         <div class="schedule-filters">
-            <button class="filter-btn active">Все</button>
-            <button class="filter-btn">Сегодня</button>
-            <button class="filter-btn">Неделя</button>
-            <button class="filter-btn">Месяц</button>
+            <button class="filter-btn active">All</button>
+            <button class="filter-btn">Today</button>
+            <button class="filter-btn">Week</button>
+            <button class="filter-btn">Month</button>
         </div>
 
         <div class="lessons-list" id="lessons-list">
-            <p class="empty-state">Загрузка...</p>
+            <p class="empty-state">Loading...</p>
         </div>
     </div>
 </div>
